@@ -33,6 +33,7 @@ import { ttsSettingsRouter } from "./routers_nlp/ttsSettings";
 import { ttsRouter } from "./routers_nlp/tts";
 
 // Admin panel routers
+import { publicArticlesRouter } from "./routers_public_articles";
 import { adminArticlesRouter } from "./routers_admin/articles";
 import { adminSeoRouter } from "./routers_admin/seo";
 import { adminSiteContentRouter } from "./routers_admin/siteContent";
@@ -42,6 +43,7 @@ import { adminFaqRouter } from "./routers_admin/faq";
 
 export const appRouter = router({
   system: systemRouter,
+  publicArticles: publicArticlesRouter,
 
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),

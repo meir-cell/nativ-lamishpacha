@@ -1,71 +1,14 @@
+import { parseArticleQuiz } from "@shared/articleQuiz";
+import { usePublishedArticles, type PublicArticle } from "@/hooks/usePublishedArticles";
 import { useSEO } from "@/hooks/useSEO";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { Streamdown } from 'streamdown';
 
 // Custom renderer that detects quiz sections and renders them with styled UI
 function ArticleContent({ content }: { content: string }) {
-  const hasQuiz = content.includes('שאלות רב בררתיות') || content.includes('⭕');
-  
-  if (!hasQuiz) {
-    return <Streamdown>{content}</Streamdown>;
-  }
-
-  // Split into pre-quiz and quiz sections
-  const quizMarker = 'שאלות רב בררתיות';
-  const quizIdx = content.indexOf(quizMarker);
-  const preQuiz = content.substring(0, quizIdx);
-  const quizSection = content.substring(quizIdx);
-
-  // Parse quiz questions and collect post-quiz content
-  const lines = quizSection.split('\n');
-  const questions: Array<{ num: number; text: string; answers: Array<{ letter: string; text: string; correct: boolean }> }> = [];
-  let currentQ: typeof questions[0] | null = null;
-  let postQuizLines: string[] = [];
-  let inPostQuiz = false;
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-
-    // If we're already in post-quiz mode, collect everything
-    if (inPostQuiz) {
-      postQuizLines.push(line);
-      continue;
-    }
-
-    if (!trimmed) continue;
-
-    // Question line: **N. text**
-    const qMatch = trimmed.match(/^\*\*(\d+)\.\s*(.+?)\*\*$/);
-    if (qMatch) {
-      if (currentQ) questions.push(currentQ);
-      currentQ = { num: parseInt(qMatch[1]), text: qMatch[2], answers: [] };
-      continue;
-    }
-
-    // Correct answer: ⭕ **א. text**
-    const correctMatch = trimmed.match(/^⭕\s*\*\*([\u05d0-\u05d3])\.\s*(.+?)\*\*$/);
-    if (correctMatch && currentQ) {
-      currentQ.answers.push({ letter: correctMatch[1], text: correctMatch[2], correct: true });
-      continue;
-    }
-
-    // Regular answer: א. text  (also handles ### א. text)
-    const ansMatch = trimmed.replace(/^###\s*/, '').match(/^([\u05d0-\u05d3])\.\s*(.+)$/);
-    if (ansMatch && currentQ) {
-      currentQ.answers.push({ letter: ansMatch[1], text: ansMatch[2].replace(/\*\*/g, ''), correct: false });
-      continue;
-    }
-
-    // If we have questions and this line doesn't match any quiz pattern, it's post-quiz content
-    if (questions.length > 0 || currentQ) {
-      if (currentQ) { questions.push(currentQ); currentQ = null; }
-      inPostQuiz = true;
-      postQuizLines.push(line);
-      continue;
-    }
-  }
-  if (currentQ) questions.push(currentQ);
-  const postQuiz = postQuizLines.join('\n').trim();
+  const quiz = parseArticleQuiz(content);
+  if (!quiz) return <Streamdown>{content}</Streamdown>;
+  const { preQuiz, questions, postQuiz } = quiz;
 
   return (
     <>
@@ -2905,7 +2848,7 @@ function useTTS(text: string, audioSrc?: string) {
   return { isPlaying, isPaused, isLoading, play, pause, resume, stop };
 }
 
-function ArticleModal({ article, onClose }: { article: typeof articles[0] | null; onClose: () => void }) {
+function ArticleModal({ article, onClose }: { article: PublicArticle | null; onClose: () => void }) {
   useEffect(() => {
     if (article) {
       document.body.style.overflow = "hidden";
@@ -3091,9 +3034,10 @@ function ArticleModal({ article, onClose }: { article: typeof articles[0] | null
 
 export default function ArticlesPage() {
   useSEO("articles");
+  const { articles, isLoading, isError, refetch } = usePublishedArticles();
   const [activeCategory, setActiveCategory] = useState("הכל");
   const [search, setSearch] = useState("");
-  const [selectedArticle, setSelectedArticle] = useState<typeof articles[0] | null>(null);
+  const [selectedArticle, setSelectedArticle] = useState<PublicArticle | null>(null);
   const [showFavOnly, setShowFavOnly] = useState(false);
   const { favorites, toggle: toggleFav, isFav } = useFavorites();
   const params = useParams<{ slug?: string }>();
@@ -3102,9 +3046,9 @@ export default function ArticlesPage() {
   useEffect(() => {
     if (params.slug) {
       const found = articles.find((a) => (a as any).slug === params.slug);
-      if (found) setSelectedArticle(found);
+      setSelectedArticle(found ?? null);
     }
-  }, [params.slug]);
+  }, [params.slug, articles]);
 
   const parseDate = (d: string): number => {
     const MONTHS: Record<string, number> = {
@@ -3133,6 +3077,9 @@ export default function ArticlesPage() {
     <div className="min-h-screen" dir="rtl" style={{ background: "var(--brand-cream)" }}>
       <Navbar />
 
+      {isLoading && <p role="status" className="container py-4">טוען מאמרים…</p>}
+      {isError && <div role="alert" className="container py-4">לא ניתן לטעון את המאמרים כרגע. <button onClick={() => void refetch()}>ניסיון נוסף</button></div>}
+      {!isLoading && !isError && params.slug && !articles.some(a => a.slug === params.slug) && <p role="status" className="container py-4">המאמר אינו זמין לפרסום.</p>}
       {/* Hero */}
       <section
         className="relative overflow-hidden"
@@ -3452,7 +3399,7 @@ export default function ArticlesPage() {
       </section>
 
       {/* Article Modal */}
-      <ArticleModal article={selectedArticle} onClose={() => setSelectedArticle(null)} />
+      <ArticleModal article={articles.find(a => a.slug === selectedArticle?.slug) ?? null} onClose={() => setSelectedArticle(null)} />
 
       <WhatsAppFloat />
     </div>
