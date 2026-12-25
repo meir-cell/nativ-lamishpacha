@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useSEO } from "@/hooks/useSEO";
-import { articles as allArticles } from "./Articles";
+import { usePublishedArticles } from "@/hooks/usePublishedArticles";
 import {
   Phone, Mail, MapPin, Heart, Scale, Users, CheckCircle2,
   ArrowLeft, ChevronDown, Star, BookOpen, Calendar, Clock, Facebook, Search
@@ -419,13 +419,10 @@ function parseArticleDate(d: string): number {
   return 0;
 }
 
-const latestArticles = [...allArticles]
-  .sort((a, b) => parseArticleDate(b.date) - parseArticleDate(a.date))
-  .slice(0, 3);
-
 const CATEGORIES = ["הכל", "גישור ויישוב סכסוכים", "טיפול זוגי בנישואין", "משפטיים", "פסיכולוגיה יהודית", "הלכתיים - בין בני זוג", "פרקים בתניא"];
 
 function ArticlesSection() {
+  const { articles: allArticles, isLoading, isError, refetch } = usePublishedArticles();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [activeCategory, setActiveCategory] = useState("הכל");
@@ -452,6 +449,8 @@ function ArticlesSection() {
 
   return (
     <section id="articles" className="py-24" style={{ background: "white" }}>
+      {isLoading && <p role="status" className="container py-4">טוען מאמרים…</p>}
+      {isError && <div role="alert" className="container py-4">לא ניתן לטעון את המאמרים כרגע. <button onClick={() => void refetch()}>ניסיון נוסף</button></div>}
       <div className="container mx-auto px-4">
         <AnimatedSection className="text-center mb-10">
           <div className="inline-block text-sm font-semibold mb-2 px-3 py-1 rounded-full" style={{ background: "rgba(196,149,106,0.15)", color: "var(--brand-mid)" }}>

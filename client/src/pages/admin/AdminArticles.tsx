@@ -316,13 +316,13 @@ export default function AdminArticles() {
   });
 
   const createMutation = trpc.adminArticles.create.useMutation({
-    onSuccess: () => { utils.adminArticles.list.invalidate(); setEditingArticle(false); }
+    onSuccess: () => { utils.adminArticles.list.invalidate(); utils.publicArticles.list.invalidate(); setEditingArticle(false); }
   });
   const updateMutation = trpc.adminArticles.update.useMutation({
-    onSuccess: () => { utils.adminArticles.list.invalidate(); setEditingArticle(false); }
+    onSuccess: () => { utils.adminArticles.list.invalidate(); utils.publicArticles.list.invalidate(); setEditingArticle(false); }
   });
   const deleteMutation = trpc.adminArticles.delete.useMutation({
-    onSuccess: () => utils.adminArticles.list.invalidate()
+    onSuccess: () => { utils.adminArticles.list.invalidate(); utils.publicArticles.list.invalidate(); }
   });
 
   const handleSave = (formData: any) => {
@@ -432,3 +432,4 @@ export default function AdminArticles() {
     </div>
   );
 }
+

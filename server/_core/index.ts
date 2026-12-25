@@ -236,16 +236,25 @@ async function startServer() {
     })
   );
   app.get("/articles/:slug", async (req, res, next) => {
-    const { ARTICLES_BY_SLUG } = await import("../../shared/articles-data.js");
-    const article = ARTICLES_BY_SLUG[req.params.slug];
+    const { getPublishedArticles } = await import("../publicArticles.js");
+    let article;
+    try { [article] = await getPublishedArticles(req.params.slug); }
+    catch { return res.status(503).send("Articles are temporarily unavailable"); }
     const ua = req.headers["user-agent"] || "";
     const isBot = /facebookexternalhit|Facebot|Twitterbot|WhatsApp|LinkedInBot|Slackbot|TelegramBot|Discordbot|Pinterest|Google|Bingbot|Applebot|Googlebot|crawler|spider|bot/i.test(ua);
     if (!article || !isBot) {
       return next();
     }
-    const siteUrl = "https://www.nativ-lamishpacha.com";
-    const articleUrl = `${siteUrl}/articles/${article.slug}`;
-    const imgUrl = article.img || `${siteUrl}/og-default.jpg`;
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+    const siteUrl = "https://nativ-lamishpacha.com";
+    const articleUrl = `${siteUrl}/articles/${encodeURIComponent(article.slug)}`;
+    let imageUrl = `${siteUrl}/og-default.jpg`;
+    try {
+      const candidate = new URL(article.img || "/og-default.jpg", siteUrl);
+      if (/^https?:$/.test(candidate.protocol)) imageUrl = candidate.href;
+    } catch { /* Invalid image URLs use the site's default image. */ }
+    const imgUrl = escapeHtml(imageUrl);
+    article = { ...article, title: escapeHtml(article.title), excerpt: escapeHtml(article.excerpt) };
     const html = `<!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -946,3 +955,4 @@ async function startServer() {
 }
 
 startServer().catch(console.error);
+
