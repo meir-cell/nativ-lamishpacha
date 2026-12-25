@@ -1,3 +1,4 @@
+import { normalizeImportedMarkdown } from "../shared/importedMarkdown";
 import { and, desc, eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { articles } from "../drizzle/schema";
@@ -18,7 +19,7 @@ export async function getPublishedArticles(slug?: string) {
     .orderBy(desc(articles.sortOrder), desc(articles.createdAt));
   return rows.map(row => ({
     slug: row.slug, title: row.title, excerpt: row.excerpt ?? "",
-    content: row.content ?? "", img: row.img ?? "", audioSrc: row.audioSrc ?? "",
+    content: row.slug === "perek-23-tanya" ? normalizeImportedMarkdown(row.content ?? "") : row.content ?? "", img: row.img ?? "", audioSrc: row.audioSrc ?? "",
     category: row.category ?? "", date: row.date ?? "", readTime: row.readTime ?? "", href: "",
   }));
 }
