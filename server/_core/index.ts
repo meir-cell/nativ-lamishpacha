@@ -21,6 +21,7 @@ import path from "path";
 import fs from "fs";
 import multer from "multer";
 import { ENV } from "./env";
+import { registerStorageMigration } from "../storageMigration";
 
 function isPortAvailable(port: number ): Promise<boolean> {
   return new Promise(resolve => {
@@ -289,17 +290,8 @@ async function startServer() {
     // Open Graph tags for /books page (Facebook, WhatsApp, etc.)
   app.get("/og-books-image.jpg", async (req, res) => {
     try {
-      const { ENV } = await import("./env.js");
-      const forgeBaseUrl = (ENV.forgeApiUrl || "").replace(/\/+$/, "");
-      const forgeKey = ENV.forgeApiKey;
-      const key = "book_lalecet_bedarkav_375f6007.jpg";
-      const forgeUrl = new URL("v1/storage/presign/get", forgeBaseUrl + "/");
-      forgeUrl.searchParams.set("path", key);
-      const forgeResp = await fetch(forgeUrl.toString(), {
-        headers: { Authorization: `Bearer ${forgeKey}` },
-      });
-      if (!forgeResp.ok) { res.status(502).end(); return; }
-      const { url } = await forgeResp.json() as { url: string };
+      const { storageGetSignedUrl } = await import("../storage.js");
+      const url = await storageGetSignedUrl("book_lalecet_bedarkav_375f6007.jpg");
       const imgResp = await fetch(url);
       if (!imgResp.ok) { res.status(502).end(); return; }
       const buf = await imgResp.arrayBuffer();
@@ -353,16 +345,8 @@ async function startServer() {
       const { BOOKS_BY_SLUG } = await import("../../shared/books-data.js");
       const book = BOOKS_BY_SLUG[req.params.slug];
       if (!book) { res.status(404).end(); return; }
-      const { ENV } = await import("./env.js");
-      const forgeBaseUrl = (ENV.forgeApiUrl || "").replace(/\/+$/, "");
-      const forgeKey = ENV.forgeApiKey;
-      const forgeUrl = new URL("v1/storage/presign/get", forgeBaseUrl + "/");
-      forgeUrl.searchParams.set("path", book.imageStorageKey);
-      const forgeResp = await fetch(forgeUrl.toString(), {
-        headers: { Authorization: `Bearer ${forgeKey}` },
-      });
-      if (!forgeResp.ok) { res.status(502).end(); return; }
-      const { url } = await forgeResp.json() as { url: string };
+      const { storageGetSignedUrl } = await import("../storage.js");
+      const url = await storageGetSignedUrl(book.imageStorageKey);
       const imgResp = await fetch(url);
       if (!imgResp.ok) { res.status(502).end(); return; }
       const buf = await imgResp.arrayBuffer();
@@ -649,6 +633,7 @@ async function startServer() {
   async function verifyAdminJwt(token: string): Promise<{ username: string } | null> {
     try {
       const { payload } = await jwtVerify(token, ADMIN_SECRET, { algorithms: ["HS256"] });
+      if (payload.role !== "admin" || typeof payload.username !== "string" || payload.username !== (process.env.ADMIN_USERNAME || "ynr@college.org")) return null;
       return { username: payload.username as string };
     } catch {
       return null;
@@ -678,6 +663,8 @@ async function startServer() {
   }
 
   // ─── Admin REST Endpoints ─────────────────────────────────────────────────────
+
+  registerStorageMigration(app, getAdminFromReq);
 
   // POST /api/admin/login
   app.post("/api/admin/login", async (req, res) => {

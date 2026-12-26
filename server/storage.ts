@@ -3,6 +3,7 @@
 // Downloads return /manus-storage/{key} paths served via 307 redirect.
 
 import { ENV } from "./_core/env";
+import { hasIndependentStorage, hasStoredObject, getStoredObjectUrl, putStoredObject, normalizeStorageKey } from "./independentStorage";
 
 function getForgeConfig() {
   const forgeUrl = ENV.forgeApiUrl;
@@ -18,7 +19,7 @@ function getForgeConfig() {
 }
 
 function normalizeKey(relKey: string): string {
-  return relKey.replace(/^\/+/, "");
+  return normalizeStorageKey(relKey);
 }
 
 function appendHashSuffix(relKey: string): string {
@@ -33,8 +34,13 @@ export async function storagePut(
   data: Buffer | Uint8Array | string,
   contentType = "application/octet-stream",
 ): Promise<{ key: string; url: string }> {
-  const { forgeUrl, forgeKey } = getForgeConfig();
   const key = appendHashSuffix(normalizeKey(relKey));
+  if (hasIndependentStorage()) {
+    await putStoredObject(key, data, contentType);
+    return { key, url: `/manus-storage/${key}` };
+  }
+  if (process.env.MEDIA_STORAGE_ONLY === "true") throw new Error("Independent media storage is unavailable");
+  const { forgeUrl, forgeKey } = getForgeConfig();
 
   // 1. Get presigned PUT URL from Forge
   const presignUrl = new URL("v1/storage/presign/put", forgeUrl + "/");
@@ -77,8 +83,13 @@ export async function storageGet(relKey: string): Promise<{ key: string; url: st
 }
 
 export async function storageGetSignedUrl(relKey: string): Promise<string> {
-  const { forgeUrl, forgeKey } = getForgeConfig();
   const key = normalizeKey(relKey);
+  if (hasIndependentStorage()) {
+    if (await hasStoredObject(key)) return getStoredObjectUrl(key);
+    if (process.env.MEDIA_STORAGE_ONLY === "true") throw new Error("Media file not found in independent storage");
+  }
+  if (process.env.MEDIA_STORAGE_ONLY === "true") throw new Error("Independent media storage is unavailable");
+  const { forgeUrl, forgeKey } = getForgeConfig();
 
   const getUrl = new URL("v1/storage/presign/get", forgeUrl + "/");
   getUrl.searchParams.set("path", key);
