@@ -69,13 +69,16 @@ async function startServer() {
   registerStorageProxy(app);
   registerOAuthRoutes(app);
 
-  // Redirect www to non-www
+  // Keep public navigation on one canonical address. Internal checks and API
+  // integrations remain available on Railway's service hostname.
   app.use((req, res, next) => {
-    const host = req.headers.host || '';
-    if (host.startsWith('www.')) {
-      const newHost = host.slice(4);
-      const protocol = req.headers['x-forwarded-proto'] || 'https';
-      return res.redirect(301, `${protocol}://${newHost}${req.originalUrl}`);
+    const host = (req.headers.host || "").split(":")[0].toLowerCase();
+    const aliases = ["www.nativ-lamishpacha.com", "nativ-lamishpacha-production.up.railway.app"];
+    const isPageRequest = (req.method === "GET" || req.method === "HEAD")
+      && !req.path.startsWith("/api/")
+      && !req.path.startsWith("/.well-known/");
+    if (isPageRequest && aliases.includes(host)) {
+      return res.redirect(301, "https://nativ-lamishpacha.com" + req.originalUrl);
     }
     next();
   });
