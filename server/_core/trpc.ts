@@ -42,8 +42,8 @@ async function verifyAdminSessionCookie(ctx: TrpcContext): Promise<boolean> {
     if (!token) return false;
     const { jwtVerify } = await import("jose");
     const secret = new TextEncoder().encode(process.env.JWT_SECRET || "admin-secret");
-    await jwtVerify(token, secret);
-    return true;
+    const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"] });
+    return payload.role === "admin" && typeof payload.username === "string" && payload.username === (process.env.ADMIN_USERNAME || "ynr@college.org");
   } catch {
     return false;
   }
