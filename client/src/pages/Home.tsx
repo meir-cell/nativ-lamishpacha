@@ -8,6 +8,7 @@ import {
   ArrowLeft, ChevronDown, Star, BookOpen, Calendar, Clock, Facebook, Search
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
+import HomeAppActions from "@/components/HomeAppActions";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
 import { useSiteContent } from "@/hooks/useSiteContent";
 
@@ -88,6 +89,8 @@ function HeroSection({ sc }: { sc: (key: string, fallback?: string) => string })
             </a>
           </div>
         </AnimatedSection>
+
+        <HomeAppActions />
 
         {/* Stats */}
         <AnimatedSection delay={500} className="mt-16 flex gap-8 flex-wrap justify-end">

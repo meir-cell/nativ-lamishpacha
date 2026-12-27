@@ -1,0 +1,34 @@
+{
+  "id": "/",
+  "name": "נתיב למשפחה – מאיר שמעון עשור",
+  "short_name": "נתיב למשפחה",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FDFAF6",
+  "theme_color": "#3D2314",
+  "description": "טיפול זוגי, גישור טיפולי, ייעוץ משפטי ומאמרים מקצועיים",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/icons/nativ-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/nativ-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/nativ-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
