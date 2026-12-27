@@ -14,7 +14,9 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+  const servicesToggleRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const isHome = location === "/";
 
@@ -34,10 +36,30 @@ export default function Navbar() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  useEffect(() => {
+    setMenuOpen(false);
+    setServicesOpen(false);
+  }, [location]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (menuOpen) {
+        setMenuOpen(false);
+        mobileToggleRef.current?.focus();
+      } else if (servicesOpen) {
+        setServicesOpen(false);
+        servicesToggleRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen, servicesOpen]);
+
   const handleAnchor = (href: string) => {
     setMenuOpen(false);
     if (href.startsWith("/")) {
-      window.location.href = href;
+      navigate(href);
       return;
     }
     if (href.startsWith("#")) {
@@ -95,6 +117,9 @@ export default function Navbar() {
             <button
               className="flex items-center gap-1 text-sm font-medium transition-colors duration-200 hover:opacity-70"
               style={linkStyle}
+              ref={servicesToggleRef}
+              aria-expanded={servicesOpen}
+              aria-controls="services-menu"
               onClick={() => setServicesOpen(!servicesOpen)}
             >
               <ChevronDown
@@ -108,6 +133,7 @@ export default function Navbar() {
             </button>
             {servicesOpen && (
               <div
+                id="services-menu"
                 className="absolute top-full right-0 mt-2 rounded-xl shadow-xl overflow-hidden min-w-[160px]"
                 style={{ background: "var(--brand-cream)", border: "1px solid rgba(196,149,106,0.2)" }}
               >
@@ -160,6 +186,9 @@ export default function Navbar() {
           className="md:hidden p-2 rounded-lg"
           style={{ color: "var(--brand-dark)" }}
           onClick={() => setMenuOpen(!menuOpen)}
+          ref={mobileToggleRef}
+          aria-expanded={menuOpen}
+          aria-controls="mobile-navigation"
           aria-label={menuOpen ? "סגור תפריט" : "פתח תפריט"}
         >
           {menuOpen ? <X size={24} /> : <Menu size={24} />}
@@ -169,6 +198,7 @@ export default function Navbar() {
       {/* Mobile menu */}
       {menuOpen && (
         <div
+          id="mobile-navigation"
           className="md:hidden absolute top-full right-0 left-0 shadow-xl"
           style={{ background: "var(--brand-cream)" }}
         >
