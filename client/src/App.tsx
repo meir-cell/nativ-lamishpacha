@@ -1,37 +1,38 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import NotFound from "@/pages/NotFound";
+const NotFound = lazy(() => import("@/pages/NotFound"));
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
-import CoupleTherapy from "./pages/CoupleTherapy";
-import Mediation from "./pages/Mediation";
-import LegalAdvice from "./pages/LegalAdvice";
-import ArticlesPage from "@/pages/Articles";
-import BooksPage from "@/pages/Books";
-import FAQPage from "./pages/FAQ";
-import Admin from "./pages/Admin";
-import AccessibilityPage from "./pages/Accessibility";
+const CoupleTherapy = lazy(() => import("./pages/CoupleTherapy"));
+const Mediation = lazy(() => import("./pages/Mediation"));
+const LegalAdvice = lazy(() => import("./pages/LegalAdvice"));
+const ArticlesPage = lazy(() => import("@/pages/Articles"));
+const BooksPage = lazy(() => import("@/pages/Books"));
+const FAQPage = lazy(() => import("./pages/FAQ"));
+const Admin = lazy(() => import("./pages/Admin"));
+const AccessibilityPage = lazy(() => import("./pages/Accessibility"));
 import AccessibilityMenu from "./components/AccessibilityMenu";
-import Payment from "./pages/Payment";
-import PaymentSuccess from "./pages/PaymentSuccess";
-import PaymentError from "./pages/PaymentError";
+const Payment = lazy(() => import("./pages/Payment"));
+const PaymentSuccess = lazy(() => import("./pages/PaymentSuccess"));
+const PaymentError = lazy(() => import("./pages/PaymentError"));
 // NLP Practitioner Course pages
-import NlpHome from "./pages/nlp/Home";
-import NlpAdminUpdates from "./pages/nlp/AdminUpdates";
-import NlpAdminRegistrations from "./pages/nlp/AdminRegistrations";
-import NlpAdminSurveys from "./pages/nlp/AdminSurveys";
-import NlpAdminSettings from "./pages/nlp/AdminSettings";
-import NlpAdminDashboard from "./pages/nlp/AdminDashboard";
-import NlpAdminPronunciation from "./pages/nlp/AdminPronunciation";
-import NlpAdminTtsEditor from "./pages/nlp/AdminTtsEditor";
-import NlpChatPage from "./pages/nlp/NlpChatPage";
-import NlpTerms from "./pages/nlp/Terms";
-import NlpUnsubscribe from "./pages/nlp/Unsubscribe";
-import NlpForgotPassword from "./pages/nlp/ForgotPassword";
-import NlpResetPassword from "./pages/nlp/ResetPassword";
-import NlpAccessibility from "./pages/nlp/Accessibility";
+const NlpHome = lazy(() => import("./pages/nlp/Home"));
+const NlpAdminUpdates = lazy(() => import("./pages/nlp/AdminUpdates"));
+const NlpAdminRegistrations = lazy(() => import("./pages/nlp/AdminRegistrations"));
+const NlpAdminSurveys = lazy(() => import("./pages/nlp/AdminSurveys"));
+const NlpAdminSettings = lazy(() => import("./pages/nlp/AdminSettings"));
+const NlpAdminDashboard = lazy(() => import("./pages/nlp/AdminDashboard"));
+const NlpAdminPronunciation = lazy(() => import("./pages/nlp/AdminPronunciation"));
+const NlpAdminTtsEditor = lazy(() => import("./pages/nlp/AdminTtsEditor"));
+const NlpChatPage = lazy(() => import("./pages/nlp/NlpChatPage"));
+const NlpTerms = lazy(() => import("./pages/nlp/Terms"));
+const NlpUnsubscribe = lazy(() => import("./pages/nlp/Unsubscribe"));
+const NlpForgotPassword = lazy(() => import("./pages/nlp/ForgotPassword"));
+const NlpResetPassword = lazy(() => import("./pages/nlp/ResetPassword"));
+const NlpAccessibility = lazy(() => import("./pages/nlp/Accessibility"));
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
@@ -79,7 +80,9 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <AccessibilityMenu />
-          <Router />
+          <Suspense fallback={<div role="status" aria-live="polite" className="min-h-screen flex items-center justify-center" dir="rtl">טוען את העמוד…</div>}>
+            <Router />
+          </Suspense>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>
