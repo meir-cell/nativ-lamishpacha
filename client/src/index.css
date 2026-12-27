@@ -302,3 +302,17 @@
     box-shadow: 0 2px 20px rgba(92, 64, 51, 0.1);
   }
 }
+
+/* Respect reduced motion and keep keyboard focus easy to see. */
+:where(a, button, input, textarea, select):focus-visible {
+  outline: 3px solid var(--brand-brown);
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
