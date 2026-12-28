@@ -1,95 +1,39 @@
 import { useEffect } from "react";
 import { trpc } from "@/lib/trpc";
+import { SEO_ORIGIN, pageSeo, structuredData, type SeoMeta } from "@shared/seo";
 
-// Fallback defaults when no DB record exists for a page
-const SEO_DEFAULTS: Record<string, { title: string; description: string }> = {
-  home: {
-    title: "נתיב למשפחה — מאיר שמעון עשור | טיפול זוגי, גישור וייעוץ משפטי",
-    description: "28 שנות ניסיון בטיפול זוגי, גישור טיפולי וייעוץ משפטי בבתי הדין הרבניים. פגישת ייעוץ ראשונית ללא עלות.",
-  },
-  "tipul-zugi": {
-    title: "טיפול זוגי | נתיב למשפחה — מאיר שמעון עשור",
-    description: "טיפול זוגי מקצועי — מרחב בטוח לשיקום הקשר. כלים מעשיים לתקשורת בריאה, חיזוק האמון וחידוש הקרבה הרגשית.",
-  },
-  gishur: {
-    title: "גישור טיפולי | נתיב למשפחה — מאיר שמעון עשור",
-    description: "גישור טיפולי לזוגות במשבר — הליך ממוקד ויעיל לזוגות הנמצאים במחלוקת. בניית הסכמות שמאפשרות התקדמות משותפת.",
-  },
-  "yiutz-mishpati": {
-    title: "ייעוץ משפטי בבתי הדין הרבניים | נתיב למשפחה",
-    description: "ייצוג מקצועי בבתי הדין הרבניים — גירושין, כתובה, מזונות, משמורת, חלוקת רכוש. ניסיון של 28 שנה.",
-  },
-  articles: {
-    title: "מאמרים | נתיב למשפחה — מאיר שמעון עשור",
-    description: "מאמרים מקצועיים בנושאי זוגיות, גישור, גירושין וחיי משפחה מאת מאיר שמעון עשור.",
-  },
-  books: {
-    title: "ספרים | נתיב למשפחה — מאיר שמעון עשור",
-    description: "ספרים מקצועיים בנושאי זוגיות, גישור ומשפחה מאת מאיר שמעון עשור.",
-  },
-  faq: {
-    title: "שאלות נפוצות | נתיב למשפחה — מאיר שמעון עשור",
-    description: "תשובות לשאלות הנפוצות ביותר על טיפול זוגי, גישור וייעוץ משפטי.",
-  },
-  payment: {
-    title: "תשלום | נתיב למשפחה — מאיר שמעון עשור",
-    description: "תשלום מאובטח עבור שירותי טיפול זוגי, גישור וייעוץ משפטי.",
-  },
-  nlp: {
-    title: "קורס NLP Practitioner | נתיב למשפחה",
-    description: "קורס NLP Practitioner מקצועי — כלים לשינוי דפוסי חשיבה, שיפור תקשורת ופיתוח אישי.",
-  },
-};
+export function applySeo(meta: SeoMeta) {
+  const setMeta = (name: string, content: string, property = false) => {
+    const attr = property ? "property" : "name";
+    let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${name}"]`);
+    if (!el) { el = document.createElement("meta"); el.setAttribute(attr, name); document.head.appendChild(el); }
+    el.content = content;
+  };
+  document.title = meta.title;
+  setMeta("description", meta.description);
+  setMeta("robots", meta.index ? "index, follow, max-image-preview:large" : "noindex, follow");
+  document.head.querySelector('meta[name="keywords"]')?.remove();
+  let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  let schema = document.head.querySelector<HTMLScriptElement>('script[type="application/ld+json"]');
+  if (!meta.index) {
+    canonical?.remove(); schema?.remove();
+    document.head.querySelectorAll('meta[property^="og:"], meta[name^="twitter:"]').forEach(el => el.remove());
+    return;
+  }
+  if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
+  canonical.href = SEO_ORIGIN + meta.path;
+  for (const [key, value] of Object.entries({ title: meta.ogTitle, description: meta.ogDescription, image: meta.image, url: canonical.href, type: meta.type, locale: "he_IL", site_name: "נתיב למשפחה" })) setMeta("og:" + key, value, true);
+  for (const [key, value] of Object.entries({ card: "summary_large_image", title: meta.ogTitle, description: meta.ogDescription, image: meta.image })) setMeta("twitter:" + key, value);
+  if (!schema) { schema = document.createElement("script"); schema.type = "application/ld+json"; document.head.appendChild(schema); }
+  schema.textContent = JSON.stringify(structuredData(meta));
+}
 
-/**
- * useSEO — fetches SEO settings from the DB for a given pageKey
- * and updates document.title + meta tags dynamically.
- * Falls back to hardcoded defaults when no DB record exists.
- *
- * Usage: useSEO("home") or useSEO("tipul-zugi")
- */
-export function useSEO(pageKey: string) {
-  const { data: page } = trpc.adminSeo.getByPage.useQuery(
-    { pageKey },
-    { staleTime: 5 * 60 * 1000 } // cache for 5 minutes
-  );
-
+/** Same canonical metadata as the server. Pending detail pages keep their server
+ * metadata rather than briefly replacing it with the article catalog metadata. */
+export function useSEO(pageKey: string, detail?: SeoMeta | null, pending = false) {
+  const { data: page } = trpc.adminSeo.getByPage.useQuery({ pageKey }, { staleTime: 5 * 60 * 1000, enabled: !detail && !pending });
   useEffect(() => {
-    const defaults = SEO_DEFAULTS[pageKey];
-
-    // Helper to set/create meta tag
-    const setMeta = (name: string, content: string, prop = false) => {
-      if (!content) return;
-      const attr = prop ? "property" : "name";
-      let el = document.querySelector(`meta[${attr}="${name}"]`) as HTMLMetaElement | null;
-      if (!el) {
-        el = document.createElement("meta");
-        el.setAttribute(attr, name);
-        document.head.appendChild(el);
-      }
-      el.content = content;
-    };
-
-    // Apply DB values first, fall back to defaults
-    const title = page?.metaTitle || defaults?.title;
-    const description = page?.metaDescription || defaults?.description;
-
-    if (title) document.title = title;
-    if (description) setMeta("description", description);
-
-    // DB-only fields (no defaults needed)
-    if (page?.keywords) setMeta("keywords", page.keywords);
-    if (page?.ogTitle || title) setMeta("og:title", page?.ogTitle || title || "", true);
-    if (page?.ogDescription || description) setMeta("og:description", page?.ogDescription || description || "", true);
-    if (page?.ogImage) setMeta("og:image", page.ogImage, true);
-    if (page?.canonical) {
-      let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
-      if (!link) {
-        link = document.createElement("link");
-        link.rel = "canonical";
-        document.head.appendChild(link);
-      }
-      link.href = page.canonical;
-    }
-  }, [page, pageKey]);
+    if (pending) return;
+    applySeo(detail || pageSeo(pageKey, page));
+  }, [page, pageKey, detail, pending]);
 }

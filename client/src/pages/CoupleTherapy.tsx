@@ -132,7 +132,7 @@ export default function CoupleTherapy() {
               className="text-4xl md:text-6xl font-black text-white leading-tight mb-5"
               style={{ fontFamily: "'Noto Serif Hebrew', serif" }}
             >
-              מרחב בטוח
+              טיפול זוגי
               <br />
               <span style={{ color: "#C4956A" }}>לשיקום הקשר</span>
             </h1>

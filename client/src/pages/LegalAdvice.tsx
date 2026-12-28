@@ -167,7 +167,7 @@ export default function LegalAdvice() {
               className="text-4xl md:text-6xl font-black text-white leading-tight mb-5"
               style={{ fontFamily: "'Noto Serif Hebrew', serif" }}
             >
-              ייצוג מקצועי
+              ייעוץ וייצוג מקצועי
               <br />
               <span style={{ color: "#9BA8C8" }}>בבתי הדין הרבניים</span>
             </h1>

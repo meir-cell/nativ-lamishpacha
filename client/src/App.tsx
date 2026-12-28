@@ -1,8 +1,10 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 const NotFound = lazy(() => import("@/pages/NotFound"));
-import { Route, Switch } from "wouter";
+import { Route, Switch, useLocation } from "wouter";
+import { applySeo } from "./hooks/useSEO";
+import { SEO_PAGES, pageSeo } from "@shared/seo";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
@@ -34,6 +36,11 @@ const NlpForgotPassword = lazy(() => import("./pages/nlp/ForgotPassword"));
 const NlpResetPassword = lazy(() => import("./pages/nlp/ResetPassword"));
 const NlpAccessibility = lazy(() => import("./pages/nlp/Accessibility"));
 function Router() {
+  const [location] = useLocation();
+  useEffect(() => {
+    if (location === "/accessibility") applySeo(pageSeo("accessibility"));
+    else if (!SEO_PAGES.some(p => p.path === location) && !/^\/(articles|books)\/[^/]+$/.test(location)) applySeo(pageSeo(""));
+  }, [location]);
   // make sure to consider if you need authentication for certain routes
   return (
     <Switch>

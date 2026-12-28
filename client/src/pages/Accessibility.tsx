@@ -38,7 +38,7 @@ export default function AccessibilityPage() {
           >
             <Section title="כללי">
               <p>
-                אתר <strong>נתיב למשפחה</strong> (nativ-lamishpacha.com) מחויב לנגישות דיגיטלית ולאפשר לכלל המשתמשים,
+                אתר <strong>נתיב למשפחה</strong> (nativ-mishpacha.co.il) מחויב לנגישות דיגיטלית ולאפשר לכלל המשתמשים,
                 לרבות אנשים עם מוגבלות, לגלוש ולהשתמש בתכנים באתר בצורה נוחה ושוויונית.
               </p>
               <p>

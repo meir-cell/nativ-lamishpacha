@@ -5,19 +5,18 @@ import { seoSettings, articles, faqItems, books, siteContent } from "../../drizz
 import { eq } from "drizzle-orm";
 import { verifyAdmin } from "./_adminAuth";
 import { invokeLLM } from "../_core/llm";
+import { SEO_ORIGIN, SEO_PAGES, pageSeo } from "../../shared/seo";
 
 // Default SEO pages for the site
-const DEFAULT_SEO_PAGES = [
-  { pageKey: "home", pageLabel: "דף הבית" },
-  { pageKey: "tipul-zugi", pageLabel: "טיפול זוגי" },
-  { pageKey: "gishur", pageLabel: "גישור טיפולי" },
-  { pageKey: "yiutz-mishpati", pageLabel: "ייעוץ משפטי" },
-  { pageKey: "articles", pageLabel: "מאמרים" },
-  { pageKey: "books", pageLabel: "ספרים" },
-  { pageKey: "faq", pageLabel: "שאלות נפוצות" },
-  { pageKey: "payment", pageLabel: "תשלום" },
-  { pageKey: "nlp", pageLabel: "קורס NLP" },
-];
+const DEFAULT_SEO_PAGES = SEO_PAGES.map(p => ({ pageKey: p.key, pageLabel: p.label }));
+function effectiveSeo(pageKey: string, row?: typeof seoSettings.$inferSelect) {
+  const meta = pageSeo(pageKey, row);
+  return {
+    ...row, pageKey, pageLabel: meta.label, metaTitle: meta.title,
+    metaDescription: meta.description, ogTitle: meta.ogTitle, ogDescription: meta.ogDescription,
+    ogImage: meta.image, keywords: row?.keywords ?? "", canonical: meta.index ? SEO_ORIGIN + meta.path : "",
+  };
+}
 
 export const adminSeoRouter = router({
   // Public endpoint — returns SEO data for a single page key (no auth required)
@@ -25,9 +24,9 @@ export const adminSeoRouter = router({
     .input(z.object({ pageKey: z.string() }))
     .query(async ({ input }) => {
       const db = await getDb();
-      if (!db) return null;
+      if (!db) return effectiveSeo(input.pageKey);
       const rows = await db.select().from(seoSettings).where(eq(seoSettings.pageKey, input.pageKey));
-      return rows[0] || null;
+      return effectiveSeo(input.pageKey, rows[0]);
     }),
 
   getAll: publicProcedure
@@ -38,12 +37,7 @@ export const adminSeoRouter = router({
       const rows = await db.select().from(seoSettings);
       // Merge with defaults so all pages appear even if not in DB
       const map = new Map(rows.map(r => [r.pageKey, r]));
-      return DEFAULT_SEO_PAGES.map(page => ({
-        ...page,
-        ...(map.get(page.pageKey) || {}),
-        pageKey: page.pageKey,
-        pageLabel: page.pageLabel,
-      }));
+      return DEFAULT_SEO_PAGES.map(page => effectiveSeo(page.pageKey, map.get(page.pageKey)));
     }),
 
   // AI-powered SEO suggestion for a given page
@@ -154,6 +148,8 @@ ${pageContext}
       await verifyAdmin(ctx);
       const db = await getDb();
       if (!db) throw new Error("Database not available");
+      if (!SEO_PAGES.some(p => p.key === input.pageKey)) throw new Error("Unknown public page");
+      input.canonical = SEO_ORIGIN + pageSeo(input.pageKey).path;
       // Upsert
       const existing = await db.select().from(seoSettings).where(eq(seoSettings.pageKey, input.pageKey));
       if (existing.length > 0) {

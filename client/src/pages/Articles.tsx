@@ -1,6 +1,7 @@
 import { parseArticleQuiz } from "@shared/articleQuiz";
 import { usePublishedArticles, type PublicArticle } from "@/hooks/usePublishedArticles";
 import { useSEO } from "@/hooks/useSEO";
+import { detailSeo, pageSeo } from "@shared/seo";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { Streamdown } from 'streamdown';
 
@@ -129,7 +130,7 @@ function ArticleContent({ content }: { content: string }) {
 import { BookOpen, ArrowLeft, Search, Tag, Share2, Copy, Check, Facebook, Volume2, VolumeX, Pause, Play, Heart } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
-import { Link, useParams } from "wouter";
+import { Link, useParams, useLocation } from "wouter";
 
 function useInView(threshold = 0.12) {
   const ref = useRef<HTMLDivElement>(null);
@@ -2850,19 +2851,8 @@ function useTTS(text: string, audioSrc?: string) {
 
 function ArticleModal({ article, onClose }: { article: PublicArticle | null; onClose: () => void }) {
   useEffect(() => {
-    if (article) {
-      document.body.style.overflow = "hidden";
-      // Update URL for sharing (without page reload)
-      const slug = (article as any).slug;
-      if (slug) {
-        window.history.pushState({ articleSlug: slug }, '', `/articles/${slug}`);
-      }
-    }
-    return () => {
-      document.body.style.overflow = "";
-      // Restore URL when modal closes
-      window.history.pushState({}, '', '/articles');
-    };
+    if (article) document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
   }, [article]);
 
   // TTS hook — must be called unconditionally
@@ -3033,22 +3023,21 @@ function ArticleModal({ article, onClose }: { article: PublicArticle | null; onC
 }
 
 export default function ArticlesPage() {
-  useSEO("articles");
   const { articles, isLoading, isError, refetch } = usePublishedArticles();
   const [activeCategory, setActiveCategory] = useState("הכל");
   const [search, setSearch] = useState("");
-  const [selectedArticle, setSelectedArticle] = useState<PublicArticle | null>(null);
   const [showFavOnly, setShowFavOnly] = useState(false);
   const { favorites, toggle: toggleFav, isFav } = useFavorites();
   const params = useParams<{ slug?: string }>();
 
-  // Auto-open article when arriving via direct URL (e.g. from shared link)
-  useEffect(() => {
-    if (params.slug) {
-      const found = articles.find((a) => (a as any).slug === params.slug);
-      setSelectedArticle(found ?? null);
-    }
-  }, [params.slug, articles]);
+  const [, navigate] = useLocation();
+  const selectedArticle = articles.find(a => a.slug === params.slug) ?? null;
+  const detail = useMemo(() => selectedArticle ? detailSeo("article", {
+    slug: selectedArticle.slug, title: selectedArticle.title,
+    description: selectedArticle.excerpt || selectedArticle.content.replace(/\s+/g, " ").slice(0, 150),
+    image: selectedArticle.img,
+  }) : params.slug && !isLoading && !isError ? { ...pageSeo(""), title: "המאמר אינו זמין | נתיב למשפחה" } : null, [selectedArticle, params.slug, isLoading, isError]);
+  useSEO("articles", detail, !!params.slug && (isLoading || isError));
 
   const parseDate = (d: string): number => {
     const MONTHS: Record<string, number> = {
@@ -3305,13 +3294,14 @@ export default function ArticlesPage() {
                     className="block w-full text-right rounded-2xl overflow-hidden group transition-all duration-300 hover:-translate-y-2 hover:shadow-xl"
                     style={{ background: "white", border: "1px solid rgba(196,149,106,0.15)", boxShadow: "0 2px 12px rgba(92,64,51,0.06)" }}
                   >
-                    <button
-                      onClick={() => setSelectedArticle(a)}
+                    <Link
+                      href={`/articles/${encodeURIComponent(a.slug)}`}
                       className="block w-full text-right cursor-pointer"
                     >
                       <div className="aspect-[16/9] overflow-hidden">
                         <img
                           src={a.img}
+                          loading="lazy" decoding="async"
                           alt={a.title}
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                           onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
@@ -3336,7 +3326,7 @@ export default function ArticlesPage() {
                           <ArrowLeft size={14} />
                         </div>
                       </div>
-                    </button>
+                    </Link>
                     {/* Mini share + favorite buttons on card */}
                     <div className="px-5 pb-4 pt-2 border-t flex items-center gap-2" style={{ borderColor: "rgba(196,149,106,0.12)" }} dir="rtl">
                       <FavoriteButton
@@ -3399,7 +3389,7 @@ export default function ArticlesPage() {
       </section>
 
       {/* Article Modal */}
-      <ArticleModal article={articles.find(a => a.slug === selectedArticle?.slug) ?? null} onClose={() => setSelectedArticle(null)} />
+      <ArticleModal article={selectedArticle} onClose={() => navigate("/articles")} />
 
       <WhatsAppFloat />
     </div>
