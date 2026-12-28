@@ -2,6 +2,7 @@ import { parseArticleQuiz } from "@shared/articleQuiz";
 import { usePublishedArticles, type PublicArticle } from "@/hooks/usePublishedArticles";
 import { useSEO } from "@/hooks/useSEO";
 import { detailSeo, pageSeo } from "@shared/seo";
+import { relatedArticles } from "@shared/seoContent";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { Streamdown } from 'streamdown';
 
@@ -2849,7 +2850,7 @@ function useTTS(text: string, audioSrc?: string) {
   return { isPlaying, isPaused, isLoading, play, pause, resume, stop };
 }
 
-function ArticleModal({ article, onClose }: { article: PublicArticle | null; onClose: () => void }) {
+function ArticleModal({ article, articles, onClose }: { article: PublicArticle | null; articles: PublicArticle[]; onClose: () => void }) {
   useEffect(() => {
     if (article) document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = ""; };
@@ -2998,6 +2999,16 @@ function ArticleModal({ article, onClose }: { article: PublicArticle | null; onC
           >
             <ArticleContent content={article.content || article.excerpt} />
           </div>
+          {relatedArticles(articles, article).length > 0 && (
+            <section className="mt-6 pt-5 border-t" aria-label="מאמרים באותו נושא">
+              <h3 className="font-bold text-lg mb-3">מאמרים נוספים בנושא</h3>
+              <ul className="space-y-2">
+                {relatedArticles(articles, article).map(related => (
+                  <li key={related.slug}><a className="underline underline-offset-4" href={"/articles/" + encodeURIComponent(related.slug)}>{related.title}</a></li>
+                ))}
+              </ul>
+            </section>
+          )}
           {/* Share buttons */}
           <div className="mt-6 pt-5 border-t" style={{ borderColor: "rgba(196,149,106,0.15)" }}>
             <ShareButtons title={article.title} url={articleUrl} />
@@ -3389,7 +3400,7 @@ export default function ArticlesPage() {
       </section>
 
       {/* Article Modal */}
-      <ArticleModal article={selectedArticle} onClose={() => navigate("/articles")} />
+      <ArticleModal article={selectedArticle} articles={articles} onClose={() => navigate("/articles")} />
 
       <WhatsAppFloat />
     </div>
