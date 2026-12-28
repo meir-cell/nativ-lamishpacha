@@ -24,7 +24,12 @@ export const absoluteImage = (value?: string | null) => {
 };
 export function pageSeo(key: string, override?: SeoOverride | null): SeoMeta {
   const page = SEO_PAGES.find(p => p.key === key);
-  const title = override?.metaTitle?.trim() || page?.title || "נתיב למשפחה";
+  // A stored legacy title advertised the services themselves as free; the
+  // published page offers only a free initial consultation. Preserve other custom titles.
+  const storedTitle = override?.metaTitle?.trim();
+  const title = key === "home" && storedTitle === "מאיר שמעון עשור: טיפול זוגי, גישור וייעוץ רבני - חינם"
+    ? "מאיר שמעון עשור | טיפול זוגי, גישור וייעוץ רבני"
+    : storedTitle || page?.title || "נתיב למשפחה";
   const description = override?.metaDescription?.trim() || page?.description || "";
   return { path: page?.path || "", label: page?.label || "נתיב למשפחה", title, description, image: absoluteImage(override?.ogImage), ogTitle: override?.ogTitle?.trim() || title, ogDescription: override?.ogDescription?.trim() || description, index: !!page, type: "website" };
 }
@@ -39,7 +44,12 @@ export function structuredData(meta: SeoMeta) {
   const person = SEO_ORIGIN + "/#person", site = SEO_ORIGIN + "/#website", org = SEO_ORIGIN + "/#organization";
   const graph: Record<string, unknown>[] = [
     { "@type": "Person", "@id": person, name: "מאיר שמעון עשור", url: SEO_ORIGIN + "/", jobTitle: "מטפל זוגי, מגשר טיפולי ויועץ משפטי בבתי הדין הרבניים" },
-    { "@type": "Organization", "@id": org, name: "נתיב למשפחה", url: SEO_ORIGIN + "/", telephone: "+972-54-211-1288", logo: SEO_ORIGIN + "/icons/nativ-512.png", areaServed: ["ירושלים", "פתח תקווה", "באר שבע"].map(name => ({ "@type": "City", name })) },
+    { "@type": "Organization", "@id": org, name: "נתיב למשפחה", url: SEO_ORIGIN + "/", telephone: "+972-54-211-1288", logo: SEO_ORIGIN + "/icons/nativ-512.png", areaServed: ["ירושלים", "פתח תקווה", "באר שבע"].map(name => ({ "@type": "City", name })),
+      location: [
+        { city: "ירושלים", street: "בית הדפוס 30" },
+        { city: "פתח תקווה", street: "ז׳בוטינסקי 100" },
+        { city: "באר שבע", street: "האבות 64" },
+      ].map(({ city, street }) => ({ "@type": "Place", name: "מרכז נתיב למשפחה – " + city, address: { "@type": "PostalAddress", streetAddress: street, addressLocality: city, addressCountry: "IL" } })) },
     { "@type": "WebSite", "@id": site, name: "נתיב למשפחה", url: SEO_ORIGIN + "/", inLanguage: "he", publisher: { "@id": org } },
     { "@type": "WebPage", "@id": url + "#webpage", url, name: meta.title, description: meta.description, inLanguage: "he", isPartOf: { "@id": site } },
   ];
