@@ -4,6 +4,9 @@ import { getDb } from "../db";
 import { articles } from "../../drizzle/schema";
 import { eq, desc, like, or, sql } from "drizzle-orm";
 import { verifyAdmin } from "./_adminAuth";
+import { notifyIndexNow } from "../_core/indexNow";
+
+const articlePath = (slug: string) => "/articles/" + encodeURIComponent(slug);
 
 export const adminArticlesRouter = router({
   list: publicProcedure
@@ -71,6 +74,7 @@ export const adminArticlesRouter = router({
       const db = await getDb();
       if (!db) throw new Error("Database not available");
       await db.insert(articles).values(input);
+      if (input.published === 1) void notifyIndexNow(["/articles", articlePath(input.slug)]);
       return { success: true };
     }),
 
@@ -94,7 +98,16 @@ export const adminArticlesRouter = router({
       const db = await getDb();
       if (!db) throw new Error("Database not available");
       const { id, ...data } = input;
+      const [before] = await db.select({ slug: articles.slug, published: articles.published }).from(articles).where(eq(articles.id, id));
       await db.update(articles).set(data).where(eq(articles.id, id));
+      if (before) {
+        const oldPublic = before.published === 1;
+        const newPublic = (data.published ?? before.published) === 1;
+        const paths = [];
+        if (oldPublic) paths.push(articlePath(before.slug));
+        if (newPublic) paths.push(articlePath(data.slug ?? before.slug));
+        if (paths.length) void notifyIndexNow(["/articles", ...paths]);
+      }
       return { success: true };
     }),
 
@@ -104,7 +117,9 @@ export const adminArticlesRouter = router({
       await verifyAdmin(ctx);
       const db = await getDb();
       if (!db) throw new Error("Database not available");
+      const [before] = await db.select({ slug: articles.slug, published: articles.published }).from(articles).where(eq(articles.id, input.id));
       await db.delete(articles).where(eq(articles.id, input.id));
+      if (before?.published === 1) void notifyIndexNow(["/articles", articlePath(before.slug)]);
       return { success: true };
     }),
 

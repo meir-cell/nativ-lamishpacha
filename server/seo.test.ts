@@ -34,6 +34,10 @@ describe("SEO public endpoints", () => {
     }
     expect(canonicalRedirect(request("nativ-mishpacha.co.il", "/"))).toBeNull();
   });
+  it("clarifies the legacy home title without changing custom metadata for other pages", () => {
+    expect(pageSeo("home", { metaTitle: "מאיר שמעון עשור: טיפול זוגי, גישור וייעוץ רבני - חינם" }).title).not.toContain("חינם");
+    expect(pageSeo("home", { metaTitle: "כותרת מותאמת" }).title).toBe("כותרת מותאמת");
+  });
   it("serves distinct metadata and valid canonical paths for all public pages", async () => {
     const titles = new Set<string>();
     for (const page of SEO_PAGES) {
