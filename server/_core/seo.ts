@@ -4,6 +4,7 @@ import { articles, seoSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { getPublishedArticles } from "../publicArticles";
 import { BOOKS } from "../../shared/books-data";
+import { faqSections, relatedArticles, serviceContent } from "../../shared/seoContent";
 import { SEO_ORIGIN, SEO_PAGES, pageSeo, detailSeo, isPrivatePage, structuredData, type SeoMeta } from "../../shared/seo";
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -11,11 +12,11 @@ const link = (url: string, label: string) => `<a href="${escapeHtml(url)}">${esc
 const pathFor = (kind: "articles" | "books", slug: string) => `/${kind}/${encodeURIComponent(slug)}`;
 const navigation = () => `<nav aria-label="ניווט באתר"><ul>${SEO_PAGES.map(p => `<li>${link(p.path, p.label)}</li>`).join("")}</ul></nav>`;
 const contact = '<p>ליצירת קשר: <a href="tel:0542111288">054-211-1288</a> · <a href="/#contact">טופס פנייה</a></p>';
-type CatalogArticle = { slug: string; title: string; excerpt: string | null; updatedAt: Date };
+type CatalogArticle = { slug: string; title: string; excerpt: string | null; updatedAt: Date; category: string | null };
 async function catalog(): Promise<CatalogArticle[]> {
   const db = await getDb();
   if (!db) throw new Error("Article catalog unavailable");
-  return db.select({ slug: articles.slug, title: articles.title, excerpt: articles.excerpt, updatedAt: articles.updatedAt }).from(articles).where(eq(articles.published, 1)).orderBy(desc(articles.sortOrder), desc(articles.createdAt));
+  return db.select({ slug: articles.slug, title: articles.title, excerpt: articles.excerpt, updatedAt: articles.updatedAt, category: articles.category }).from(articles).where(eq(articles.published, 1)).orderBy(desc(articles.sortOrder), desc(articles.createdAt));
 }
 const articleList = (rows: CatalogArticle[]) => `<ul>${rows.map(a => `<li>${link(pathFor("articles", a.slug), a.title)}${a.excerpt ? `<p>${escapeHtml(a.excerpt)}</p>` : ""}</li>`).join("")}</ul>`;
 const bookList = () => `<ul>${BOOKS.map(b => `<li>${link(pathFor("books", b.slug), b.title)}<p>${escapeHtml(b.subtitle)}</p></li>`).join("")}</ul>`;
@@ -30,7 +31,18 @@ const articleText = (content: string) => content.split(/\r?\n/).filter(line => l
 export function canonicalRedirect(req: Request): string | null {
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
   const aliases = ["nativ-lamishpacha.com", "www.nativ-lamishpacha.com", "www.nativ-mishpacha.co.il", "nativ-lamishpacha-production.up.railway.app"];
-  if (!["GET", "HEAD"].includes(req.method) || !aliases.includes(host)) return null;
+  if (!["GET", "HEAD"].includes(req.method)) return null;
+  // An indexed legacy WordPress homepage was /?page_id=1585. Redirect precisely
+  // that known homepage in one hop; preserve attribution parameters.
+  if ((host === new URL(SEO_ORIGIN).hostname || aliases.includes(host)) && req.path === "/") {
+    const old = new URL(req.originalUrl, SEO_ORIGIN);
+    if (old.searchParams.get("page_id") === "1585") {
+      if (old.searchParams.size === 1) return SEO_ORIGIN + "/";
+      old.searchParams.delete("page_id");
+      return SEO_ORIGIN + "/" + old.search;
+    }
+  }
+  if (!aliases.includes(host)) return null;
   // Do not migrate active sessions, payment callbacks, health checks or integrations.
   if (isPrivatePage(req.path) || /^\/(?:api|\.well-known|health|healthz|manus-storage|assets|icons)(?:\/|$)/.test(req.path)) return null;
   if (req.path !== "/" && /\.[a-z0-9]+$/i.test(req.path) && !["/sitemap.xml", "/robots.txt"].includes(req.path)) return null;
@@ -91,13 +103,30 @@ export async function resolvePage(path: string): Promise<{ meta: SeoMeta; status
       meta = pageSeo(page.key, override);
       if (page.key === "articles") extra = articleList(await catalog());
       if (page.key === "books") extra = bookList();
-      if (page.key === "home") extra = '<section><h2>השירותים שלנו</h2><ul>' + SEO_PAGES.filter(p => ["tipul-zugi", "gishur", "yiutz-mishpati"].includes(p.key)).map(p => '<li>' + link(p.path, p.label) + '<p>' + escapeHtml(p.description) + '</p></li>').join("") + '</ul><h2>מרכזי פגישות</h2><ul><li>ירושלים — רחוב בית הדפוס 30</li><li>פתח תקווה — רחוב ז׳בוטינסקי 100</li><li>באר שבע — רחוב האבות 64</li></ul></section>';
+      if (page.key === "faq") extra = faqSections.map(section => `<section><h2>${escapeHtml(section.title)}</h2>${section.items.map(faq => `<h3>${escapeHtml(faq.q)}</h3><p>${escapeHtml(faq.a)}</p>`).join("")}</section>`).join("");
+      const service = serviceContent[page.key];
+      if (service) {
+        const list = (items: string[]) => `<ul>${items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+        extra = `<section><h2>${escapeHtml(service.heading)}</h2><p>${escapeHtml(service.description)}</p><h2>נושאים שבהם ניתן לסייע</h2>${list(service.topics)}<h2>שלבי התהליך</h2>${list(service.steps)}<p>${link("/faq", "שאלות נפוצות")} · ${link("/#contact", "פגישת ייעוץ ראשונית ללא עלות")}</p></section>`;
+      }
+      if (page.key === "home") { extra = '<section><h2>השירותים שלנו</h2><ul>' + SEO_PAGES.filter(p => ["tipul-zugi", "gishur", "yiutz-mishpati"].includes(p.key)).map(p => '<li>' + link(p.path, p.label) + '<p>' + escapeHtml(p.description) + '</p></li>').join("") + '</ul><h2>מרכזי פגישות</h2><ul><li>ירושלים — רחוב בית הדפוס 30</li><li>פתח תקווה — רחוב ז׳בוטינסקי 100</li><li>באר שבע — רחוב האבות 64</li></ul></section>';
+        // Match the homepage's public about and article sections.
+        extra += '<section><h2>אודות מאיר שמעון עשור</h2><p>ליווי יחידים, זוגות ומשפחות בהתמודדות עם סכסוכים ואתגרי חיים מורכבים, בשילוב ידע משפטי והלכתי וכלים מעולם הטיפול והגישור.</p><p>' + link("/#contact", "פגישת ייעוץ ראשונית ללא עלות וללא התחייבות") + '</p></section>';
+        try {
+          const recent = (await catalog()).slice(0, 6);
+          if (recent.length) extra += '<section><h2>מאמרים מקצועיים</h2>' + articleList(recent) + '<p>' + link("/articles", "לכל המאמרים") + '</p></section>';
+        } catch { /* Keep the homepage available during a catalog outage. */ }
+      }
     } else if (/^\/articles\/[^/]+$/.test(path)) {
       const slug = decodeURIComponent(path.slice("/articles/".length));
       const [article] = await getPublishedArticles(slug);
       if (article) {
         meta = detailSeo("article", { slug, title: article.title, description: article.excerpt || article.content.replace(/\s+/g, " ").slice(0, 150), image: article.img });
         extra = `<article>${articleText(article.content)}</article><p>${link("/articles", "כל המאמרים")}</p>`;
+        try {
+          const related = relatedArticles(await catalog(), article);
+          if (related.length) extra += `<section><h2>מאמרים נוספים בנושא</h2>${articleList(related)}</section>`;
+        } catch { /* Related links are optional; the article itself remains available. */ }
       } else status = 404;
     } else if (/^\/books\/[^/]+$/.test(path)) {
       const book = BOOKS.find(b => b.slug === decodeURIComponent(path.slice("/books/".length)));
