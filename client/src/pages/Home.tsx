@@ -53,10 +53,8 @@ function HeroSection({ sc }: { sc: (key: string, fallback?: string) => string })
   return (
     <section id="hero" className="relative min-h-screen flex items-center justify-center overflow-hidden">
       {/* Background image */}
-      <div
-        className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: `url(${HERO_IMG})` }}
-      />
+      <img src={HERO_IMG} alt="" fetchPriority="high" decoding="async"
+        className="absolute inset-0 w-full h-full object-cover object-center" />
       {/* Gradient overlay */}
       <div className="absolute inset-0" style={{ background: "linear-gradient(to left, rgba(61,35,20,0.75) 0%, rgba(61,35,20,0.45) 50%, rgba(61,35,20,0.2) 100%)" }} />
 
@@ -67,13 +65,13 @@ function HeroSection({ sc }: { sc: (key: string, fallback?: string) => string })
           </div>
         </AnimatedSection>
 
-        <AnimatedSection delay={200}>
+        <div>
           <h1 className="text-4xl md:text-6xl font-black leading-tight mb-4 text-white" style={{ fontFamily: "'Noto Serif Hebrew', serif", textShadow: "0 2px 20px rgba(0,0,0,0.3)" }}>
             {sc("hero.title.line1")}
             <br />
             <span style={{ color: "#C4956A" }}>{sc("hero.title.line2")}</span>
           </h1>
-        </AnimatedSection>
+        </div>
 
         <AnimatedSection delay={300}>
           <p className="text-lg md:text-xl text-white/90 max-w-xl mb-8 leading-relaxed" style={{ fontFamily: "'Assistant', sans-serif" }}>
@@ -675,7 +673,7 @@ function ContactSection({ sc }: { sc: (key: string, fallback?: string) => string
               {[
                 { icon: Phone, label: sc("contact.phone"), sub: "זמין גם בוואצאפ", href: `tel:${sc("contact.phone").replace(/-/g, "")}` },
                 { icon: Mail, label: sc("contact.email"), sub: "מייל אישי", href: `mailto:${sc("contact.email")}` },
-                { icon: MapPin, label: "באר שבע | ירושלים | בני ברק", sub: "שלושה מרכזים", href: "#about" },
+                { icon: MapPin, label: "באר שבע | ירושלים | פתח תקווה", sub: "שלושה מרכזים", href: "#about" },
                 { icon: Clock, label: "א׳–ה׳: 09:00–20:00", sub: "ו׳: 09:00–13:00", href: "#contact" },
               ].map((item) => (
                 <a

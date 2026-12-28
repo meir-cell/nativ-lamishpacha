@@ -1,4 +1,6 @@
 import { useSEO } from "@/hooks/useSEO";
+import { detailSeo, pageSeo } from "@shared/seo";
+import { useParams, Link } from "wouter";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Download, FileText, ExternalLink, ChevronDown, Volume2, VolumeX, Pause, Play, Share2 } from "lucide-react";
 import Navbar from "@/components/Navbar";
@@ -381,7 +383,9 @@ function BookCard({ book, delay }: { book: Book; delay: number }) {
 }
 
 export default function Books() {
-  useSEO("books");
+  const { slug } = useParams<{ slug?: string }>();
+  const book = slug ? books.find(b => b.slug === slug) : undefined;
+  useSEO("books", book ? detailSeo("book", { slug: book.slug, title: book.title, description: book.description, image: "/og-book-image/" + book.slug + ".jpg" }) : slug ? { ...pageSeo(""), title: "הספר לא נמצא | נתיב למשפחה" } : null);
   return (
     <div className="min-h-screen" style={{ background: "var(--brand-cream, #FAF6F0)" }} dir="rtl">
       <Navbar />
@@ -414,7 +418,7 @@ export default function Books() {
               className="text-4xl md:text-5xl font-black text-white mb-4"
               style={{ fontFamily: "'Noto Serif Hebrew', serif", textShadow: "0 2px 20px rgba(0,0,0,0.3)" }}
             >
-              הספרים שלי
+              {book ? book.title : slug ? "הספר לא נמצא" : "הספרים שלי"}
             </h1>
           </AnimatedSection>
           <AnimatedSection delay={300}>
@@ -422,8 +426,7 @@ export default function Books() {
               className="text-lg text-white/80 max-w-2xl mx-auto leading-relaxed"
               style={{ fontFamily: "'Assistant', sans-serif" }}
             >
-              שבעה ספרים ומחקרים שכתבתי לאורך השנים — בתחומי הפסיכולוגיה היהודית, הגישור, הייעוץ המשפחתי והאמונה.
-              כולם זמינים להורדה חינם כקובץ PDF.
+              {book ? book.subtitle : "שבעה ספרים ומחקרים שכתבתי לאורך השנים — בתחומי הפסיכולוגיה היהודית, הגישור, הייעוץ המשפחתי והאמונה. כולם זמינים להורדה חינם כקובץ PDF."}
             </p>
           </AnimatedSection>
           <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/40 animate-bounce">
@@ -456,9 +459,10 @@ export default function Books() {
       {/* Books grid */}
       <section className="py-16">
         <div className="container mx-auto px-4">
+          {slug && <Link href="/books" className="block text-center mb-6 underline">חזרה לכל הספרים</Link>}
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {books.map((book, i) => (
-              <BookCard key={book.id} book={book} delay={i * 100} />
+            {(slug ? (book ? [book] : []) : books).map((book, i) => (
+              <div key={book.id}><BookCard book={book} delay={i * 100} />{!slug && <Link href={`/books/${book.slug}`} className="block mt-2 text-center underline" style={{ color: "#5A4030" }}>פרטים על {book.title}</Link>}</div>
             ))}
           </div>
         </div>

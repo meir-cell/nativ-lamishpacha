@@ -158,7 +158,7 @@ export default function Mediation() {
               className="text-4xl md:text-6xl font-black text-white leading-tight mb-5"
               style={{ fontFamily: "'Noto Serif Hebrew', serif" }}
             >
-              מוצא ממבוי סתום
+              גישור טיפולי ומשפחתי
               <br />
               <span style={{ color: "#A8C5A0" }}>בדרך מכובדת</span>
             </h1>

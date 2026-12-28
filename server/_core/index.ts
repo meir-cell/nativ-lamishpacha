@@ -8,6 +8,7 @@ import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import { canonicalRedirect, registerSeoRoutes } from "./seo";
 import cookieParser from "cookie-parser";
 import { SignJWT, jwtVerify } from "jose";
 import { randomBytes } from "crypto";
@@ -70,19 +71,13 @@ async function startServer() {
   registerStorageProxy(app);
   registerOAuthRoutes(app);
 
-  // Keep public navigation on one canonical address. Internal checks and API
-  // integrations remain available on Railway's service hostname.
+  // Redirect public navigations only; retain integration and session URLs.
   app.use((req, res, next) => {
-    const host = (req.headers.host || "").split(":")[0].toLowerCase();
-    const aliases = ["www.nativ-lamishpacha.com", "nativ-lamishpacha-production.up.railway.app"];
-    const isPageRequest = (req.method === "GET" || req.method === "HEAD")
-      && !req.path.startsWith("/api/")
-      && !req.path.startsWith("/.well-known/");
-    if (isPageRequest && aliases.includes(host)) {
-      return res.redirect(301, "https://nativ-lamishpacha.com" + req.originalUrl);
-    }
+    const destination = canonicalRedirect(req);
+    if (destination) return res.redirect(301, destination);
     next();
   });
+  registerSeoRoutes(app);
 
   // Auto-create missing admin tables on startup
   try {
@@ -239,55 +234,6 @@ async function startServer() {
       createContext,
     })
   );
-  app.get("/articles/:slug", async (req, res, next) => {
-    const { getPublishedArticles } = await import("../publicArticles.js");
-    let article;
-    try { [article] = await getPublishedArticles(req.params.slug); }
-    catch { return res.status(503).send("Articles are temporarily unavailable"); }
-    const ua = req.headers["user-agent"] || "";
-    const isBot = /facebookexternalhit|Facebot|Twitterbot|WhatsApp|LinkedInBot|Slackbot|TelegramBot|Discordbot|Pinterest|Google|Bingbot|Applebot|Googlebot|crawler|spider|bot/i.test(ua);
-    if (!article || !isBot) {
-      return next();
-    }
-    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-    const siteUrl = "https://nativ-lamishpacha.com";
-    const articleUrl = `${siteUrl}/articles/${encodeURIComponent(article.slug)}`;
-    let imageUrl = `${siteUrl}/og-default.jpg`;
-    try {
-      const candidate = new URL(article.img || "/og-default.jpg", siteUrl);
-      if (/^https?:$/.test(candidate.protocol)) imageUrl = candidate.href;
-    } catch { /* Invalid image URLs use the site's default image. */ }
-    const imgUrl = escapeHtml(imageUrl);
-    article = { ...article, title: escapeHtml(article.title), excerpt: escapeHtml(article.excerpt) };
-    const html = `<!DOCTYPE html>
-<html lang="he" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <title>${article.title} | נתיב למשפחה</title>
-  <meta name="description" content="${article.excerpt}" />
-  <meta property="og:type" content="article" />
-  <meta property="og:url" content="${articleUrl}" />
-  <meta property="og:title" content="${article.title}" />
-  <meta property="og:description" content="${article.excerpt}" />
-  <meta property="og:image" content="${imgUrl}" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:site_name" content="נתיב למשפחה" />
-  <meta property="og:locale" content="he_IL" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="${article.title}" />
-  <meta name="twitter:description" content="${article.excerpt}" />
-  <meta name="twitter:image" content="${imgUrl}" />
-  <meta http-equiv="refresh" content="0; url=${articleUrl}" />
-</head>
-<body>
-  <a href="${articleUrl}">${article.title}</a>
-</body>
-</html>`;
-    res.status(200 ).set({ "Content-Type": "text/html" }).end(html);
-  });
-
-    // Open Graph tags for /books page (Facebook, WhatsApp, etc.)
   app.get("/og-books-image.jpg", async (req, res) => {
     try {
       const { storageGetSignedUrl } = await import("../storage.js");
@@ -300,43 +246,6 @@ async function startServer() {
         "Cache-Control": "public, max-age=86400",
       }).end(Buffer.from(buf));
     } catch { res.status(500).end(); }
-  });
-
-  app.get("/books", async (req, res, next) => {
-    const ua = req.headers["user-agent"] || "";
-    const isBot = /facebookexternalhit|Facebot|Twitterbot|WhatsApp|LinkedInBot|Slackbot|TelegramBot|Discordbot|Pinterest|Google|Bingbot|Applebot|Googlebot|crawler|spider|bot/i.test(ua);
-    if (!isBot) return next();
-    const siteUrl = "https://www.nativ-lamishpacha.com";
-    const booksUrl = `${siteUrl}/books`;
-    const imgUrl = `${siteUrl}/og-books-image.jpg`;
-    const title = "הספרים שלי | נתיב למשפחה — מאיר שמעון עשור";
-    const description = "שבעה ספרים ומחקרים בתחומי הפסיכולוגיה היהודית, הגישור, הייעוץ המשפחתי והאמונה. כולם זמינים להורדה חינם כקובץ PDF.";
-    const html = `<!DOCTYPE html>
-<html lang="he" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <title>${title}</title>
-  <meta name="description" content="${description}" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="${booksUrl}" />
-  <meta property="og:title" content="${title}" />
-  <meta property="og:description" content="${description}" />
-  <meta property="og:image" content="${imgUrl}" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:site_name" content="נתיב למשפחה" />
-  <meta property="og:locale" content="he_IL" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="${title}" />
-  <meta name="twitter:description" content="${description}" />
-  <meta name="twitter:image" content="${imgUrl}" />
-  <meta http-equiv="refresh" content="0; url=${booksUrl}" />
-</head>
-<body>
-  <a href="${booksUrl}">${title}</a>
-</body>
-</html>`;
-    res.status(200).set({ "Content-Type": "text/html" }).end(html);
   });
 
   // Per-book OG image proxy
@@ -355,47 +264,6 @@ async function startServer() {
         "Cache-Control": "public, max-age=86400",
       }).end(Buffer.from(buf));
     } catch { res.status(500).end(); }
-  });
-
-  // Open Graph tags for /books/:slug — each book gets its own OG metadata
-  app.get("/books/:slug", async (req, res, next) => {
-    const { BOOKS_BY_SLUG } = await import("../../shared/books-data.js");
-    const book = BOOKS_BY_SLUG[req.params.slug];
-    const ua = req.headers["user-agent"] || "";
-    const isBot = /facebookexternalhit|Facebot|Twitterbot|WhatsApp|LinkedInBot|Slackbot|TelegramBot|Discordbot|Pinterest|Google|Bingbot|Applebot|Googlebot|crawler|spider|bot/i.test(ua);
-    if (!book || !isBot) {
-      return next();
-    }
-    const siteUrl = "https://www.nativ-lamishpacha.com";
-    const bookUrl = `${siteUrl}/books/${book.slug}`;
-    const imgUrl = `${siteUrl}/og-book-image/${book.slug}.jpg`;
-    const title = `${book.title} — ${book.subtitle} | נתיב למשפחה`;
-    const html = `<!DOCTYPE html>
-<html lang="he" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <title>${title}</title>
-  <meta name="description" content="${book.description}" />
-  <meta property="og:type" content="book" />
-  <meta property="og:url" content="${bookUrl}" />
-  <meta property="og:title" content="${book.title}" />
-  <meta property="og:description" content="${book.description}" />
-  <meta property="og:image" content="${imgUrl}" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:site_name" content="נתיב למשפחה" />
-  <meta property="og:locale" content="he_IL" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="${book.title}" />
-  <meta name="twitter:description" content="${book.description}" />
-  <meta name="twitter:image" content="${imgUrl}" />
-  <meta http-equiv="refresh" content="0; url=${bookUrl}" />
-</head>
-<body>
-  <a href="${bookUrl}">${book.title}</a>
-</body>
-</html>`;
-    res.status(200).set({ "Content-Type": "text/html" }).end(html);
   });
 
   // Legacy GET endpoint used by ynrclinics.co.il

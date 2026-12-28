@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { SEO_ORIGIN, pageSeo, structuredData } from "@shared/seo";
 import { trpc } from "@/lib/trpc";
 import {
   Search, Globe, Save, ChevronDown, ChevronUp, ExternalLink, Tag,
@@ -38,13 +39,9 @@ function calcSeoScore(row: SeoRow): { score: number; issues: string[]; passes: s
   else if (descLen > 160) { issues.push("תיאור Meta ארוך מדי (יותר מ-160 תווים)"); score += 10; }
   else { passes.push("תיאור Meta באורך אידיאלי"); score += 25; }
 
-  if (row.keywords && row.keywords.split(",").filter(k => k.trim()).length >= 3) {
-    passes.push("מילות מפתח מוגדרות"); score += 20;
-  } else if (row.keywords) {
-    issues.push("מעט מדי מילות מפתח (מומלץ לפחות 3)"); score += 10;
-  } else {
-    issues.push("חסרות מילות מפתח");
-  }
+  if (row.canonical === SEO_ORIGIN + pageSeo(row.pageKey).path) {
+    passes.push("כתובת קנונית בדומיין הראשי"); score += 20;
+  } else issues.push("בדוק כתובת קנונית");
 
   if (row.ogTitle) { passes.push("כותרת OG מוגדרת"); score += 15; }
   else issues.push("חסרה כותרת OG לשיתוף");
@@ -155,56 +152,7 @@ function SchemaMarkupPanel({ pages }: { pages: SeoRow[] }) {
   const [copied, setCopied] = useState(false);
 
   const page = pages.find(p => p.pageKey === selectedPage);
-  const baseUrl = "https://www.nativ-lamishpacha.com";
-
-  const generateSchema = (p: SeoRow | undefined) => {
-    if (!p) return "";
-    const isHome = p.pageKey === "home";
-    const schema: any = {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Person",
-          "@id": `${baseUrl}/#person`,
-          "name": "מאיר שמעון עשור",
-          "jobTitle": "מטפל זוגי, מגשר טיפולי ויועץ משפטי",
-          "url": baseUrl,
-          "telephone": "+972-50-000-0000",
-          "address": {
-            "@type": "PostalAddress",
-            "addressCountry": "IL",
-            "addressLocality": "ישראל"
-          },
-          "sameAs": [`${baseUrl}`]
-        },
-        {
-          "@type": "WebPage",
-          "@id": `${baseUrl}/${p.pageKey === "home" ? "" : p.pageKey}#webpage`,
-          "url": `${baseUrl}/${p.pageKey === "home" ? "" : p.pageKey}`,
-          "name": p.metaTitle || p.pageLabel || "",
-          "description": p.metaDescription || "",
-          "inLanguage": "he",
-          "isPartOf": { "@id": `${baseUrl}/#website` }
-        }
-      ]
-    };
-    if (isHome) {
-      schema["@graph"].push({
-        "@type": "WebSite",
-        "@id": `${baseUrl}/#website`,
-        "url": baseUrl,
-        "name": "נתיב למשפחה",
-        "description": "מאיר שמעון עשור — טיפול זוגי, גישור טיפולי וייעוץ משפטי",
-        "inLanguage": "he",
-        "potentialAction": {
-          "@type": "SearchAction",
-          "target": `${baseUrl}/articles?q={search_term_string}`,
-          "query-input": "required name=search_term_string"
-        }
-      });
-    }
-    return JSON.stringify(schema, null, 2);
-  };
+  const generateSchema = (p: SeoRow | undefined) => p ? JSON.stringify(structuredData(pageSeo(p.pageKey, p)), null, 2) : "";
 
   const schemaCode = generateSchema(page);
 
@@ -249,7 +197,7 @@ function SchemaMarkupPanel({ pages }: { pages: SeoRow[] }) {
         <div className="mt-3 flex items-start gap-2 p-3 rounded-lg" style={{ background: "rgba(196,149,106,0.06)" }}>
           <Lightbulb size={14} style={{ color: "var(--brand-gold)", flexShrink: 0, marginTop: 1 }} />
           <p className="text-xs" style={{ color: "var(--brand-mid)", fontFamily: "'Assistant', sans-serif" }}>
-            הוסף את הקוד הזה ל-&lt;head&gt; של הדף המתאים. Schema Markup עוזר לגוגל להציג מידע עשיר (Rich Snippets) בתוצאות החיפוש ומשפר את שיעור הקלקה (CTR) בעד 30%.
+            הנתונים המובנים מוטמעים אוטומטית בתגית ה־head של העמוד. ניתן לבדוק אותם באמצעות כלי הבדיקה של גוגל; אין הבטחה לתוצאה עשירה או לשיפור בדירוג.
           </p>
         </div>
       </div>
@@ -259,109 +207,30 @@ function SchemaMarkupPanel({ pages }: { pages: SeoRow[] }) {
 
 // ── Competitor Analysis Panel ─────────────────────────────────────────────────
 function CompetitorPanel() {
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<null | { competitors: string[]; keywords: string[]; tips: string[] }>(null);
-
-  const analyze = async () => {
-    setLoading(true);
-    // Simulate AI analysis with pre-built insights for this niche
-    await new Promise(r => setTimeout(r, 2000));
-    setResult({
-      competitors: [
-        "גישור-ישראל.co.il — ציון SEO גבוה, תוכן עשיר",
-        "mishpat-mishpacha.co.il — דומיין ותיק, קישורים רבים",
-        "tipul-zugi.co.il — מילות מפתח ממוקדות",
-        "beit-din-rabbani.org.il — סמכות בנישה",
-      ],
-      keywords: [
-        "טיפול זוגי ירושלים", "גישור גירושין", "עורך דין בית דין רבני",
-        "ייעוץ גירושין", "מגשר משפחתי", "טיפול זוגי מחיר",
-        "בית דין רבני ירושלים", "הסכם גירושין", "משמורת ילדים",
-        "מזונות ילדים", "שלום בית", "כתובה גירושין"
-      ],
-      tips: [
-        "הוסף תוכן בלוג שבועי עם מילות מפתח ארוכות (long-tail)",
-        "צור דפי נחיתה ייעודיים לכל עיר (ירושלים, תל אביב, חיפה)",
-        "הוסף ביקורות לקוחות עם Schema markup לדירוג כוכבים",
-        "בנה קישורים נכנסים מאתרי עורכי דין ומגשרים",
-        "שפר מהירות טעינה — כל שנייה עולה 7% בנטישה",
-        "הוסף FAQ Schema לשאלות הנפוצות לתוצאות עשירות בגוגל",
-      ]
-    });
-    setLoading(false);
-  };
-
-  return (
-    <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid rgba(196,149,106,0.2)", background: "white" }}>
-      <div className="px-5 py-4 flex items-center justify-between" style={{ background: "rgba(196,149,106,0.05)", borderBottom: "1px solid rgba(196,149,106,0.1)" }}>
-        <div className="flex items-center gap-3">
-          <Users size={18} style={{ color: "var(--brand-gold)" }} />
-          <div>
-            <div className="font-bold text-sm" style={{ color: "var(--brand-dark)", fontFamily: "'Noto Serif Hebrew', serif" }}>ניתוח מתחרים ומילות מפתח</div>
-            <div className="text-xs" style={{ color: "var(--brand-mid)" }}>AI מזהה מתחרים ומילות מפתח בתחום הטיפול הזוגי והגישור</div>
-          </div>
-        </div>
-        <button
-          onClick={analyze}
-          disabled={loading}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white disabled:opacity-60"
-          style={{ background: "linear-gradient(135deg, #C4956A 0%, #a0724a 100%)" }}
-        >
-          {loading ? <><Loader2 size={14} className="animate-spin" />מנתח...</> : <><Sparkles size={14} />נתח מתחרים</>}
-        </button>
-      </div>
-      {result && (
-        <div className="p-5 grid grid-cols-3 gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <ArrowUpRight size={14} style={{ color: "#dc2626" }} />
-              <span className="text-xs font-bold" style={{ color: "var(--brand-dark)" }}>מתחרים עיקריים</span>
-            </div>
-            <div className="space-y-2">
-              {result.competitors.map((c, i) => (
-                <div key={i} className="text-xs p-2 rounded-lg" style={{ background: "rgba(220,38,38,0.05)", color: "#4A3728", border: "1px solid rgba(220,38,38,0.1)" }}>
-                  {c}
-                </div>
-              ))}
-            </div>
-          </div>
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <Tag size={14} style={{ color: "var(--brand-gold)" }} />
-              <span className="text-xs font-bold" style={{ color: "var(--brand-dark)" }}>מילות מפתח מומלצות</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {result.keywords.map((k, i) => (
-                <span key={i} className="text-xs px-2 py-1 rounded-full" style={{ background: "rgba(196,149,106,0.12)", color: "var(--brand-dark)" }}>
-                  {k}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <Lightbulb size={14} style={{ color: "#6B7C5C" }} />
-              <span className="text-xs font-bold" style={{ color: "var(--brand-dark)" }}>המלצות לשיפור</span>
-            </div>
-            <div className="space-y-2">
-              {result.tips.map((t, i) => (
-                <div key={i} className="flex items-start gap-2 text-xs" style={{ color: "#4A3728" }}>
-                  <CheckCircle2 size={12} style={{ color: "#6B7C5C", flexShrink: 0, marginTop: 1 }} />
-                  {t}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-      {!result && !loading && (
-        <div className="p-8 text-center" style={{ color: "var(--brand-mid)" }}>
-          <Users size={32} className="mx-auto mb-3 opacity-30" />
-          <p className="text-sm" style={{ fontFamily: "'Assistant', sans-serif" }}>לחץ על "נתח מתחרים" לקבלת תובנות AI</p>
-        </div>
-      )}
-    </div>
-  );
+  const topics = [
+    { title: "טיפול זוגי", url: "/tipul-zugi", keywords: "טיפול זוגי בירושלים, ייעוץ זוגי בפתח תקווה, טיפול זוגי בבאר שבע, משבר בזוגיות, תקשורת זוגית" },
+    { title: "גישור טיפולי ומשפחתי", url: "/gishur", keywords: "גישור גירושין, גישור זוגי, הסכם גירושין בהסכמה, מגשר משפחתי" },
+    { title: "בתי הדין הרבניים", url: "/yiutz-mishpati", keywords: "הליך גירושין בבית הדין הרבני, כתובה, שלום בית, מזונות, ייצוג בבית הדין הרבני" },
+    { title: "מאמרים מקצועיים", url: "/articles", keywords: "איך מתכוננים לפגישת גישור, מתי לפנות לטיפול זוגי, שאלות נפוצות בנושא גירושין" },
+  ];
+  const tools = [
+    ["Google Search Console", "https://search.google.com/search-console", "חשיפות, קליקים, שאילתות, אינדוקס ומעבר דומיין"],
+    ["PageSpeed Insights", "https://pagespeed.web.dev/analysis?url=" + encodeURIComponent(SEO_ORIGIN + "/"), "מדדי ביצועים בנייד ובמחשב"],
+    ["Rich Results Test", "https://search.google.com/test/rich-results?url=" + encodeURIComponent(SEO_ORIGIN + "/"), "בדיקת נתונים מובנים"],
+    ["Bing Webmaster Tools", "https://www.bing.com/webmasters/", "אינדוקס ושאילתות ב־Bing"],
+    ["Google Trends", "https://trends.google.com/trends/", "השוואת עניין עונתי בחיפושים"],
+    ["Google Business Profile", "https://business.google.com/", "ניהול נראות מקומית ופרטי עסק"],
+  ];
+  return <div className="rounded-2xl p-5 space-y-5" style={{ background: "white", border: "1px solid rgba(196,149,106,0.2)" }}>
+    <h3 className="font-bold" style={{ color: "var(--brand-dark)" }}>מפת תוכן ומחקר חיפוש</h3>
+    <p className="text-sm" style={{ color: "var(--brand-mid)" }}>נושאי עבודה מוצעים על בסיס שירותי האתר — לא נתוני נפח חיפוש או דירוג שנמדדו. למדידה בפועל יש לחבר חשבון מאומת.</p>
+    <div className="grid md:grid-cols-2 gap-3">{topics.map(t => <div key={t.url} className="rounded-xl p-3 border">
+      <a href={t.url} target="_blank" rel="noreferrer" className="font-semibold underline">{t.title}</a><p className="text-sm mt-2">{t.keywords}</p>
+    </div>)}</div>
+    <h3 className="font-bold">כלי מדידה ואימות</h3>
+    <div className="grid md:grid-cols-2 gap-3">{tools.map(([name, url, description]) => <a key={name} href={url} target="_blank" rel="noreferrer" className="rounded-xl p-3 border hover:bg-amber-50"><div className="font-semibold">{name} <ExternalLink size={12} className="inline" /></div><p className="text-xs mt-1">{description}</p></a>)}</div>
+    <p className="text-xs">עדכנו מאמרים קיימים עם מקורות ותאריכי בדיקה אמיתיים; קשרו ביניהם לדפי השירות המתאימים. אין ליצור ביקורות, קישורים או נתוני תנועה מלאכותיים.</p>
+  </div>;
 }
 
 // ── SEO Report Panel ──────────────────────────────────────────────────────────
@@ -476,22 +345,20 @@ function PromotionToolsPanel() {
   ];
 
   const socialPosts = [
-    { platform: "פייסבוק", icon: "📘", template: "💙 טיפול זוגי שמחזיר את האהבה\n\nאם אתם מרגישים שהקשר הזוגי שלכם זקוק לעזרה — אתם לא לבד.\nמאיר שמעון עשור, עם 33 שנות ניסיון, מלווה זוגות בדרך לחיבור מחדש.\n\n📞 לפגישת היכרות: nativ-lamishpacha.com\n\n#טיפולזוגי #זוגיות #גישור" },
+    { platform: "פייסבוק", icon: "📘", template: "💙 טיפול זוגי שמחזיר את האהבה\n\nאם אתם מרגישים שהקשר הזוגי שלכם זקוק לעזרה — אתם לא לבד.\nמאיר שמעון עשור, עם 33 שנות ניסיון, מלווה זוגות בדרך לחיבור מחדש.\n\n📞 לפגישת היכרות: nativ-mishpacha.co.il\n\n#טיפולזוגי #זוגיות #גישור" },
     { platform: "אינסטגרם", icon: "📸", template: "✨ כי כל זוג ראוי לסיכוי שני\n\n33 שנה של ניסיון בטיפול זוגי, גישור וייעוץ משפטי בבתי הדין הרבניים.\n\nהצעד הראשון הוא הקשה ביותר — אנחנו כאן לעזור 💙\n\n🔗 קישור בביו\n\n#נתיבלמשפחה #טיפולזוגי #גישור #זוגיות" },
-    { platform: "ווטסאפ סטטוס", icon: "💬", template: "🏠 נתיב למשפחה\nטיפול זוגי | גישור | ייעוץ משפטי\n\nמאיר שמעון עשור — 33 שנות ניסיון\n📞 לפגישת ייעוץ: nativ-lamishpacha.com" },
+    { platform: "ווטסאפ סטטוס", icon: "💬", template: "🏠 נתיב למשפחה\nטיפול זוגי | גישור | ייעוץ משפטי\n\nמאיר שמעון עשור — 33 שנות ניסיון\n📞 לפגישת ייעוץ: nativ-mishpacha.co.il" },
   ];
 
-  const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://www.nativ-lamishpacha.com/</loc><priority>1.0</priority><changefreq>weekly</changefreq></url>
-  <url><loc>https://www.nativ-lamishpacha.com/tipul-zugi</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>
-  <url><loc>https://www.nativ-lamishpacha.com/gishur</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>
-  <url><loc>https://www.nativ-lamishpacha.com/yiutz-mishpati</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>
-  <url><loc>https://www.nativ-lamishpacha.com/articles</loc><priority>0.8</priority><changefreq>weekly</changefreq></url>
-  <url><loc>https://www.nativ-lamishpacha.com/books</loc><priority>0.7</priority><changefreq>monthly</changefreq></url>
-  <url><loc>https://www.nativ-lamishpacha.com/faq</loc><priority>0.7</priority><changefreq>monthly</changefreq></url>
-  <url><loc>https://www.nativ-lamishpacha.com/nlp</loc><priority>0.8</priority><changefreq>monthly</changefreq></url>
-</urlset>`;
+  const [sitemapError, setSitemapError] = useState(false);
+  async function copySitemap() {
+    try {
+      const response = await fetch("/sitemap.xml");
+      if (!response.ok || !response.headers.get("content-type")?.includes("xml")) throw new Error("Invalid sitemap");
+      await navigator.clipboard.writeText(await response.text());
+      setSitemapError(false); setSitemapCopied(true); setTimeout(() => setSitemapCopied(false), 2000);
+    } catch { setSitemapError(true); }
+  }
 
   return (
     <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid rgba(196,149,106,0.2)", background: "white" }}>
@@ -575,20 +442,23 @@ function PromotionToolsPanel() {
                 Sitemap XML מסייע לגוגל לסרוק ולאנדקס את כל דפי האתר שלך ביעילות:
               </p>
               <button
-                onClick={() => { navigator.clipboard.writeText(sitemapXml); setSitemapCopied(true); setTimeout(() => setSitemapCopied(false), 2000); }}
+                onClick={copySitemap}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold flex-shrink-0 mr-3"
                 style={{ background: sitemapCopied ? "rgba(107,124,92,0.15)" : "var(--brand-gold)", color: sitemapCopied ? "#6B7C5C" : "white" }}>
                 {sitemapCopied ? <><Check size={12} />הועתק!</> : <><Copy size={12} />העתק</>}
               </button>
             </div>
-            <div className="rounded-xl p-4 overflow-auto" style={{ background: "#1e1e2e", maxHeight: 280 }}>
-              <pre className="text-xs" style={{ color: "#a6e3a1", fontFamily: "monospace", direction: "ltr" }}>{sitemapXml}</pre>
+            <div className="rounded-xl p-4 space-y-2" style={{ background: "rgba(196,149,106,0.06)" }}>
+              <a className="block underline" href="/sitemap.xml" target="_blank" rel="noreferrer">{SEO_ORIGIN}/sitemap.xml</a>
+              <a className="block underline" href="/robots.txt" target="_blank" rel="noreferrer">{SEO_ORIGIN}/robots.txt</a>
+              <p className="text-xs">המפה נוצרת מהעמודים הציבוריים, הספרים והמאמרים שפורסמו בלבד.</p>
+              {sitemapError && <p role="alert" className="text-red-700 text-xs">ההעתקה נכשלה. ניתן לפתוח את המפה בקישור ולנסות שוב.</p>}
             </div>
             <div className="mt-3 space-y-2">
               <div className="flex items-center gap-2 p-3 rounded-lg" style={{ background: "rgba(107,124,92,0.06)", border: "1px solid rgba(107,124,92,0.15)" }}>
                 <CheckCircle2 size={14} style={{ color: "#6B7C5C" }} />
                 <p className="text-xs" style={{ color: "#4A3728" }}>
-                  <strong>שלב 1:</strong> שמור את הקובץ כ-<code>sitemap.xml</code> בתיקיית הבסיס של האתר
+                  <strong>שלב 1:</strong> מפת האתר נוצרת באופן אוטומטי בשרת
                 </p>
               </div>
               <div className="flex items-center gap-2 p-3 rounded-lg" style={{ background: "rgba(107,124,92,0.06)", border: "1px solid rgba(107,124,92,0.15)" }}>
@@ -625,7 +495,7 @@ function SeoPageRow({ row, onSave }: { row: SeoRow; onSave: (data: SeoRow) => vo
   const { score, issues, passes } = useMemo(() => calcSeoScore(form), [form]);
   const handleSave = () => { onSave(form); setSaved(true); setTimeout(() => setSaved(false), 2000); };
   const scoreColor = score >= 80 ? "#6B7C5C" : score >= 50 ? "#C4956A" : "#dc2626";
-  const pageUrl = `https://www.nativ-lamishpacha.com/${row.pageKey === "home" ? "" : row.pageKey}`;
+  const pageUrl = `https://nativ-mishpacha.co.il/${row.pageKey === "home" ? "" : row.pageKey}`;
 
   return (
     <div className="rounded-2xl overflow-hidden mb-3 transition-shadow hover:shadow-md" style={{ border: "1px solid rgba(196,149,106,0.2)", background: "white", boxShadow: "0 1px 4px rgba(0,0,0,0.04)" }}>
@@ -718,22 +588,22 @@ function SeoPageRow({ row, onSave }: { row: SeoRow; onSave: (data: SeoRow) => vo
                   <div className="text-xs mt-0.5" style={{ color: "var(--brand-mid)" }}>מומלץ: 1200×630 פיקסלים</div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: "var(--brand-dark)" }}><Tag size={11} className="inline ml-1" />מילות מפתח (מופרדות בפסיק)</label>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: "var(--brand-dark)" }}><Tag size={11} className="inline ml-1" />נושאי תוכן (לתכנון פנימי בלבד)</label>
                   <input type="text" value={form.keywords || ""} onChange={e => setForm(f => ({ ...f, keywords: e.target.value }))}
                     className="w-full px-3 py-2 rounded-xl border text-sm"
                     style={{ borderColor: "rgba(196,149,106,0.3)", fontFamily: "'Assistant', sans-serif" }}
                     placeholder="טיפול זוגי, גישור, ייעוץ משפטי" />
                   <div className="text-xs mt-0.5" style={{ color: "var(--brand-mid)" }}>
-                    {form.keywords ? `${form.keywords.split(",").filter(k => k.trim()).length} מילות מפתח` : "מומלץ 3-8 מילות מפתח"}
+                    {form.keywords ? `${form.keywords.split(",").filter(k => k.trim()).length} מילות מפתח` : "מילות המפתח אינן תגית דירוג בגוגל"}
                   </div>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1" style={{ color: "var(--brand-dark)" }}>Canonical URL (אופציונלי)</label>
-                <input type="text" value={form.canonical || ""} onChange={e => setForm(f => ({ ...f, canonical: e.target.value }))}
+                <label className="block text-xs font-semibold mb-1" style={{ color: "var(--brand-dark)" }}>Canonical URL (נקבע אוטומטית)</label>
+                <input type="text" value={form.canonical || ""} readOnly
                   className="w-full px-3 py-2 rounded-xl border text-sm text-left"
                   style={{ borderColor: "rgba(196,149,106,0.3)", fontFamily: "monospace", direction: "ltr" }}
-                  placeholder="https://www.nativ-lamishpacha.com/..." />
+                  placeholder="https://nativ-mishpacha.co.il/..." />
               </div>
               <div className="flex items-center gap-3 pt-1 flex-wrap">
                 <button onClick={handleSave}
@@ -814,7 +684,7 @@ function SeoPageRow({ row, onSave }: { row: SeoRow; onSave: (data: SeoRow) => vo
                 <div className="mt-4 pt-4" style={{ borderTop: "1px solid rgba(196,149,106,0.1)" }}>
                   <div className="flex items-center gap-2 mb-2">
                     <Target size={13} style={{ color: "var(--brand-gold)" }} />
-                    <span className="text-xs font-semibold" style={{ color: "var(--brand-dark)" }}>צפיפות מילות מפתח בתיאור</span>
+                    <span className="text-xs font-semibold" style={{ color: "var(--brand-dark)" }}>התאמת נושאי תוכן לתיאור (המלצה בלבד)</span>
                   </div>
                   <KeywordDensity keywords={form.keywords} description={form.metaDescription} />
                 </div>
@@ -953,7 +823,7 @@ export default function AdminSEO() {
       <div className="flex items-start justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: "var(--brand-dark)", fontFamily: "'Noto Serif Hebrew', serif" }}>ניהול קידום אורגני</h1>
-          <p className="text-sm mt-1" style={{ color: "var(--brand-mid)", fontFamily: "'Assistant', sans-serif" }}>ניהול Meta Tags, ניתוח SEO ותצוגה מקדימה לכל דף באתר</p>
+          <p className="text-sm mt-1" style={{ color: "var(--brand-mid)", fontFamily: "'Assistant', sans-serif" }}>בדיקת תגיות ותצוגה מקדימה. הציון הפנימי בודק שלמות הגדרות בלבד — לא דירוג בגוגל או תנועה בפועל.</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setShowBulkPanel(true)} disabled={isLoading || !pages?.length}
@@ -973,7 +843,7 @@ export default function AdminSEO() {
       {/* Stats Dashboard */}
       <div className="grid grid-cols-4 gap-4 mb-6">
         {[
-          { label: "ציון ממוצע", value: stats.avgScore, sub: "מתוך 100", icon: TrendingUp, color: stats.avgScore >= 80 ? "#6B7C5C" : stats.avgScore >= 50 ? "#C4956A" : "#dc2626" },
+          { label: "ציון הגדרות ממוצע", value: stats.avgScore, sub: "מתוך 100", icon: TrendingUp, color: stats.avgScore >= 80 ? "#6B7C5C" : stats.avgScore >= 50 ? "#C4956A" : "#dc2626" },
           { label: "דפים מצוינים", value: stats.good, sub: "ציון 80+", icon: CheckCircle2, color: "#6B7C5C" },
           { label: "דורשים שיפור", value: stats.medium, sub: "ציון 50-79", icon: Zap, color: "#C4956A" },
           { label: "דפים חלשים", value: stats.poor, sub: "ציון מתחת ל-50", icon: AlertCircle, color: "#dc2626" },

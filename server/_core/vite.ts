@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
+import { resolvePage, renderSeoHtml } from "./seo";
 
 export async function setupVite(app: Express, server: Server) {
   const serverOptions = {
@@ -58,10 +59,22 @@ export function serveStatic(app: Express) {
     );
   }
 
-  app.use(express.static(distPath));
-
-  // fall through to index.html if the file doesn't exist
-  app.use("*", (_req, res) => {
-    res.sendFile(path.resolve(distPath, "index.html"));
+  app.get("/index.html", (req, res) => res.redirect(301, "/" + req.originalUrl.slice(req.path.length)));
+  app.use(express.static(distPath, { index: false }));
+  app.get("*", async (req, res, next) => {
+    // Keep missing API and asset requests from becoming indexable HTML.
+    if (/^\/(?:api|assets|icons|manus-storage|\.well-known)(?:\/|$)/.test(req.path) || /\.[a-z0-9]+$/i.test(req.path)) {
+      res.status(404).set("X-Robots-Tag", "noindex").type("text/plain").send("Not found");
+      return;
+    }
+    try {
+      const normalized = req.path.replace(/\/+$/, "") || "/";
+      if (normalized !== req.path) { res.redirect(301, normalized + req.originalUrl.slice(req.path.length)); return; }
+      const result = await resolvePage(normalized);
+      const template = await fs.promises.readFile(path.join(distPath, "index.html"), "utf8");
+      if (!result.meta.index) res.set("X-Robots-Tag", "noindex, follow");
+      if (result.status === 503) res.set("Retry-After", "300");
+      res.status(result.status).type("html").set("Cache-Control", "no-cache").send(renderSeoHtml(template, result.meta, result.body));
+    } catch (error) { next(error); }
   });
 }
