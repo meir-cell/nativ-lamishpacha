@@ -10,6 +10,8 @@ import {
 import Navbar from "@/components/Navbar";
 import HomeAppActions from "@/components/HomeAppActions";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
+import AnalyticsPreferences from "@/components/AnalyticsPreferences";
+import { stopAnalytics, trackAnalyticsEvent } from "@/lib/analytics";
 import { useSiteContent } from "@/hooks/useSiteContent";
 
 const HERO_IMG = "/manus-storage/hero_family_13d15f66.webp";
@@ -631,7 +633,7 @@ function ContactSection({ sc }: { sc: (key: string, fallback?: string) => string
   const [sent, setSent] = useState(false);
 
   const submitContact = trpc.contact.submit.useMutation({
-    onSuccess: () => setSent(true),
+    onSuccess: () => { setSent(true); trackAnalyticsEvent("generate_lead"); },
     onError: () => setSent(true), // show success even on error to not expose internals
   });
 
@@ -894,7 +896,14 @@ export default function Home() {
   useSEO("home");
   const { get: sc } = useSiteContent();
   return (
-    <div className="min-h-screen" dir="rtl">
+    <div className="min-h-screen" dir="rtl" onClickCapture={event => {
+      const el = event.target;
+      if (!(el instanceof Element)) return;
+      const link = el.closest("a");
+      const href = link?.getAttribute("href") || "";
+      if (/^(tel:|mailto:|https:\/\/wa\.me\/)/i.test(href)) trackAnalyticsEvent("contact_click");
+      if (href.startsWith("/") && !href.startsWith("/#") && href !== "/") stopAnalytics();
+    }}>
       <Navbar />
       <HeroSection sc={sc} />
       <ServicesSection />
@@ -904,6 +913,7 @@ export default function Home() {
       <ArticlesSection />
       <ContactSection sc={sc} />
       <Footer sc={sc} />
+      <AnalyticsPreferences />
       <WhatsAppFloat />
     </div>
   );
