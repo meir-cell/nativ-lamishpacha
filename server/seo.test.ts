@@ -15,6 +15,7 @@ beforeEach(() => {
   const db = new DatabaseSync(":memory:");
   db.exec(`CREATE TABLE articles (slug TEXT, title TEXT, excerpt TEXT, content TEXT, img TEXT, audioSrc TEXT, category TEXT, date TEXT, readTime TEXT, published INTEGER, sortOrder INTEGER, createdAt TEXT, updatedAt TEXT);
     INSERT INTO articles VALUES ('public-article','מאמר ציבורי','תקציר','## כותרת\nתוכן המאמר <script>alert(1)</script>',NULL,NULL,'גישור',NULL,NULL,1,0,'2026-12-01','2026-12-25');
+    INSERT INTO articles VALUES ('related-article','מאמר קשור','תקציר','תוכן נוסף',NULL,NULL,'גישור',NULL,NULL,1,0,'2026-12-02','2026-12-26');
     INSERT INTO articles VALUES ('hidden-article','PRIVATE','PRIVATE','PRIVATE',NULL,NULL,NULL,NULL,NULL,0,0,'2026-12-01','2026-12-25');
     CREATE TABLE seo_settings (id INTEGER, pageKey TEXT,pageLabel TEXT,metaTitle TEXT,metaDescription TEXT,ogTitle TEXT,ogDescription TEXT,ogImage TEXT,keywords TEXT,canonical TEXT,updatedAt TEXT);`);
   const mock = { select: (fields?: any) => ({ from: (table: any) => ({ where: (predicate: any) => {
@@ -33,6 +34,8 @@ describe("SEO public endpoints", () => {
       expect(canonicalRedirect(request(host, "/gishur", "POST"))).toBeNull();
     }
     expect(canonicalRedirect(request("nativ-mishpacha.co.il", "/"))).toBeNull();
+    expect(canonicalRedirect(request("nativ-lamishpacha.com", "/", "GET", "/?page_id=1585"))).toBe(SEO_ORIGIN + "/");
+    expect(canonicalRedirect(request("nativ-mishpacha.co.il", "/", "GET", "/?page_id=1585&utm_source=old"))).toBe(SEO_ORIGIN + "/?utm_source=old");
   });
   it("clarifies the legacy home title without changing custom metadata for other pages", () => {
     expect(pageSeo("home", { metaTitle: "מאיר שמעון עשור: טיפול זוגי, גישור וייעוץ רבני - חינם" }).title).not.toContain("חינם");
@@ -52,10 +55,20 @@ describe("SEO public endpoints", () => {
     }
     expect(titles.size).toBe(SEO_PAGES.length);
   });
+  it("exposes useful service, homepage and FAQ content before JavaScript", async () => {
+    expect((await resolvePage("/")).body).toContain("אודות מאיר שמעון עשור");
+    expect((await resolvePage("/")).body).toContain("/articles/public-article");
+    expect((await resolvePage("/tipul-zugi")).body).toContain("מיפוי הקשר והצרכים");
+    expect((await resolvePage("/gishur")).body).toContain("גיבוש הסכמות");
+    expect((await resolvePage("/yiutz-mishpati")).body).toContain("כתובה");
+    expect((await resolvePage("/faq")).body).toContain("האם הפגישה הראשונה בתשלום?");
+  });
   it("publishes article and book metadata and HTML, without exposing drafts or injecting scripts", async () => {
     const result = await resolvePage("/articles/public-article");
     expect(result.status).toBe(200);
     expect(result.body).toContain("תוכן המאמר");
+    expect(result.body).toContain("/articles/related-article");
+    expect(result.body).not.toContain("hidden-article");
     expect(result.body).toContain("&lt;script&gt;");
     expect(result.body).not.toContain("<script>");
     expect(result.meta.type).toBe("article");
