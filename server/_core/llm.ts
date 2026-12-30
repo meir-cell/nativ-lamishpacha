@@ -56,6 +56,7 @@ export type ToolChoice =
   | ToolChoiceExplicit;
 
 export type InvokeParams = {
+  signal?: AbortSignal;
   messages: Message[];
   tools?: Tool[];
   toolChoice?: ToolChoice;
@@ -300,6 +301,7 @@ const fetchWithBackoff = async (
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= RETRY_MAX_RETRIES; attempt++) {
+    if (init?.signal?.aborted) throw init.signal.reason || new Error("LLM request aborted");
     try {
       const response = await fetch(url, init);
       if (response.ok || attempt === RETRY_MAX_RETRIES) {
@@ -319,6 +321,7 @@ const fetchWithBackoff = async (
       );
       await sleep(computeBackoffDelay(attempt, retryAfterMs));
     } catch (error) {
+      if (init?.signal?.aborted) throw error;
       lastError = error;
       if (attempt === RETRY_MAX_RETRIES) throw error;
       console.warn(
@@ -338,6 +341,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
 
   const {
     messages,
+    signal,
     tools,
     toolChoice,
     tool_choice,
@@ -396,6 +400,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
       authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
     },
     body: JSON.stringify(payload),
+    signal,
   });
 
   if (!response.ok) {

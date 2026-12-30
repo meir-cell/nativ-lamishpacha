@@ -13,6 +13,7 @@ import {
 import { lessons, modules, instructorInfo, moduleExams, type Lesson } from "@/lib/courseData";
 import { ModuleExam } from "@/components/ModuleExam";
 import { getLessonDuration } from "@/lib/utils";
+import LessonMentor from "@/components/course/LessonMentor";
 import NLPChatbot from "@/components/NLPChatbot";
 import LessonPlayer from "@/components/LessonPlayer";
 import SatisfactionSurvey from "@/components/SatisfactionSurvey";
@@ -71,7 +72,7 @@ export default function Home() {
   }, []);
 
   // ── All other hooks (ALL must be declared before any early returns) ──
-  const [selectedLesson, setSelectedLesson] = useState<Lesson>(lessons[0]);
+  const [selectedLesson, setSelectedLesson] = useState<Lesson>(() => lessons.find(lesson => lesson.id === Number(new URLSearchParams(window.location.search).get("lesson"))) || lessons[0]);
   const [initialSlide, setInitialSlide] = useState<number>(0);
   const [positionRestored, setPositionRestored] = useState(false);
 
@@ -84,6 +85,7 @@ export default function Home() {
   // Restore position once when data arrives
   useEffect(() => {
     if (positionRestored) return;
+    if (lessons.some(lesson => lesson.id === Number(new URLSearchParams(window.location.search).get("lesson")))) { setPositionRestored(true); return; }
     if (!positionQuery.data) return;
     const { lessonId, slideIndex } = positionQuery.data;
     if (lessonId) {
@@ -118,7 +120,7 @@ export default function Home() {
   const lessonsWithNewSet = new Set(lessonsWithNew ?? []);
   const [activeTab, setActiveTab] = useState<Tab>("player");
   const [completedLessons, setCompletedLessons] = useState<Set<number>>(new Set());
-  const [expandedModules, setExpandedModules] = useState<Set<number>>(new Set([1]));
+  const [expandedModules, setExpandedModules] = useState<Set<number>>(new Set([lessons.find(lesson => lesson.id === Number(new URLSearchParams(window.location.search).get("lesson")))?.module || 1]));
 
   // Lesson progress mutation (sends first-lesson thank-you email)
   const completeLessonMutation = trpc.lessonProgress.completeLesson.useMutation();
@@ -723,6 +725,8 @@ export default function Home() {
                         <p className="text-sm leading-relaxed" style={{ color: "oklch(0.30 0.01 250)" }}>{lesson.content.summary}</p>
                       </div>
 
+                      <LessonMentor lessonId={lesson.id} lessonTitle={lesson.title} />
+
                       {/* Action row */}
                       <div className="flex items-center justify-between pt-2">
                         <button
@@ -866,7 +870,7 @@ export default function Home() {
                 boxShadow: "0 2px 12px rgba(201,168,76,0.18)",
               }}
               onClick={() => {
-                window.location.href = "/nlp/chat";
+                window.location.href = `/nlp/chat?lesson=${selectedLesson.id}`;
               }}
             >
               <div className="relative flex-shrink-0">
@@ -885,6 +889,8 @@ export default function Home() {
                 שאל
               </div>
             </div>
+
+            {activeTab !== "player" && <LessonMentor key={selectedLesson.id} lessonId={selectedLesson.id} lessonTitle={selectedLesson.title} />}
 
             {/* ── TABS ── */}
             <div
@@ -1380,7 +1386,7 @@ export default function Home() {
       </footer>
 
       {/* Floating Chatbot */}
-      <NLPChatbot />
+      <NLPChatbot lessonId={selectedLesson.id} />
       {/* ── SATISFACTION SURVEY MODAL ── */}
       {showSurveyForModule !== null && (() => {
         const mod = modules.find((m) => m.id === showSurveyForModule);

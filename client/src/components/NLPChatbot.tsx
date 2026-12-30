@@ -1,10 +1,11 @@
 // NLP Practitioner Course — NLP Chatbot Component
-// Positioned bottom-right, answers ONLY from course content
+// Public welcome chat; lesson-aware conversations are embedded in the lesson player.
 // RTL Hebrew
 
 import { useState, useRef, useEffect } from "react";
 import { MessageCircle, X, Send, User } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import MentorSources, { type MentorSource } from "./course/MentorSources";
 import { trpc } from "@/lib/trpc";
 
 interface Message {
@@ -12,9 +13,10 @@ interface Message {
   role: "user" | "assistant";
   text: string;
   timestamp: Date;
+  sources?: MentorSource[];
 }
 
-export default function NLPChatbot() {
+export default function NLPChatbot({ lessonId }: { lessonId?: number }) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -34,6 +36,7 @@ export default function NLPChatbot() {
         id: (Date.now() + 1).toString(),
         role: "assistant",
         text: data.answer,
+        sources: data.sources,
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, botMsg]);
@@ -47,6 +50,17 @@ export default function NLPChatbot() {
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, botMsg]);
+      setIsTyping(false);
+    },
+  });
+
+  const lessonMutation = trpc.nlp.conversation.useMutation({
+    onSuccess: data => {
+      setMessages(previous => [...previous, { id: crypto.randomUUID(), role: "assistant", text: data.answer, sources: data.sources, timestamp: new Date() }]);
+      setIsTyping(false);
+    },
+    onError: error => {
+      setMessages(previous => [...previous, { id: crypto.randomUUID(), role: "assistant", text: error.message || "לא ניתן לקבל תשובה כרגע. נסו שוב.", timestamp: new Date() }]);
       setIsTyping(false);
     },
   });
@@ -71,7 +85,11 @@ export default function NLPChatbot() {
     setInput("");
     setIsTyping(true);
 
-    chatMutation.mutate({ question: userMsg.text });
+    if (lessonId) lessonMutation.mutate({
+      newMessage: userMsg.text, lessonId, knowledgeMode: "expanded",
+      messages: messages.filter(message => message.id !== "welcome").slice(-10).map(message => ({ role: message.role, content: message.text.slice(0, 6000) })),
+    });
+    else chatMutation.mutate({ question: userMsg.text });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -86,7 +104,7 @@ export default function NLPChatbot() {
 
   return (
     // bottom-right corner, z-50 so it's above content but below modals
-    <div className="fixed bottom-20 right-6 z-40" dir="rtl">
+    <div className="fixed bottom-4 right-4 z-40" dir="rtl">
       {/* Chat Window — opens upward, max height so it never overflows viewport */}
       <AnimatePresence>
         {isOpen && (
@@ -97,8 +115,8 @@ export default function NLPChatbot() {
             transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
             className="absolute bottom-16 right-0 rounded-2xl overflow-hidden shadow-2xl"
             style={{
-              width: "320px",
-              maxHeight: "calc(100vh - 120px)",
+              width: "min(360px, calc(100vw - 32px))",
+              maxHeight: "calc(100dvh - 180px)",
               display: "flex",
               flexDirection: "column",
               background: "oklch(0.14 0.012 265)",
@@ -132,7 +150,7 @@ export default function NLPChatbot() {
                     נועם
                   </p>
                   <p className="text-xs" style={{ color: "oklch(0.55 0.01 265)" }}>
-                    עוזר הקורס • מחובר
+                    עוזר AI לקורס
                   </p>
                 </div>
               </div>
@@ -184,6 +202,7 @@ export default function NLPChatbot() {
                     }}
                   >
                     {msg.text}
+                    {msg.sources && <MentorSources sources={msg.sources} />}
                   </div>
                 </div>
               ))}
@@ -230,6 +249,8 @@ export default function NLPChatbot() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
+                  maxLength={2000}
+                  aria-label="שאלה על הקורס"
                   placeholder="שאל שאלה על הקורס..."
                   className="flex-1 rounded-lg px-3 py-2 text-sm outline-none"
                   style={{
@@ -264,7 +285,7 @@ export default function NLPChatbot() {
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2.5 rounded-full shadow-xl"
         style={{
-          display: isOpen ? undefined : "none",
+
           padding: isOpen ? "10px 14px" : "8px 16px 8px 10px",
           background: isOpen
             ? "oklch(0.18 0.015 265)"

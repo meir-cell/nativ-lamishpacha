@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { lessons } from "@/lib/courseData";
+import MentorSources, { type MentorSource } from "@/components/course/MentorSources";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -16,6 +18,7 @@ import TalkingAvatar from "@/components/TalkingAvatar";
 interface Message {
   role: "user" | "assistant";
   content: string;
+  sources?: MentorSource[];
 }
 
 export default function NlpChatPage() {
@@ -26,7 +29,12 @@ export default function NlpChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [knowledgeMode, setKnowledgeMode] = useState<"course" | "expanded">("expanded");
+  const currentLesson = lessons.find(lesson => lesson.id === Number(new URLSearchParams(window.location.search).get("lesson")));
+  const lessonId = currentLesson?.id;
+  const mounted = useRef(true);
+  const speechGeneration = useRef(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -76,6 +84,7 @@ export default function NlpChatPage() {
       };
 
       recognitionRef.current = recognition;
+      return () => { recognition.onresult = null; recognition.onend = null; recognition.onerror = null; recognition.abort(); };
     }
   }, []);
 
@@ -96,6 +105,7 @@ export default function NlpChatPage() {
   const trpcClientRef = useRef(trpcUtils.client);
 
   const speakText = useCallback((text: string) => {
+    const generation = ++speechGeneration.current;
     try { window.speechSynthesis?.cancel(); } catch {}
     if (chatControllerRef.current) { chatControllerRef.current.stop(); chatControllerRef.current = null; }
     if (openaiChatCtrlRef.current) { openaiChatCtrlRef.current.stop(); openaiChatCtrlRef.current = null; }
@@ -137,10 +147,10 @@ export default function NlpChatPage() {
       .then((r) => r.json())
       .then((data: any) => {
         const nikudText: string = data?.result?.data?.json?.text ?? text;
-        doSpeak(nikudText);
+        if (mounted.current && generation === speechGeneration.current) doSpeak(nikudText);
       })
       .catch(() => {
-        doSpeak(text);
+        if (mounted.current && generation === speechGeneration.current) doSpeak(text);
       });
   }, [ttsSettings]);
 
@@ -172,11 +182,21 @@ export default function NlpChatPage() {
   };
 
   const stopSpeaking = () => {
+    speechGeneration.current++;
     if (openaiChatCtrlRef.current) { openaiChatCtrlRef.current.stop(); openaiChatCtrlRef.current = null; }
     if (chatControllerRef.current) { chatControllerRef.current.stop(); chatControllerRef.current = null; }
     try { window.speechSynthesis?.cancel(); } catch {}
     setIsSpeaking(false);
   };
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false; speechGeneration.current++;
+      openaiChatCtrlRef.current?.stop(); chatControllerRef.current?.stop();
+      try { window.speechSynthesis?.cancel(); } catch {}
+    };
+  }, []);
 
   const sendMessage = async () => {
     const trimmed = input.trim();
@@ -194,22 +214,23 @@ export default function NlpChatPage() {
 
     try {
       const result = await conversationMutation.mutateAsync({
-        messages: messages.slice(-20), // Keep last 20 messages for context
-        newMessage: trimmed,
+        messages: messages.slice(-10).map(({ role, content }) => ({ role, content: content.slice(0, 6000) })), // Keep last 20 messages for context
+        newMessage: trimmed, lessonId, knowledgeMode,
       });
 
+      if (!mounted.current) return;
       const assistantMessage: Message = {
         role: "assistant",
-        content: result.answer,
+        content: result.answer, sources: result.sources,
       };
       setMessages((prev) => [...prev, assistantMessage]);
 
       // Auto-speak response if enabled
       if (autoSpeak) {
-        // Small delay to let the UI update first
-        setTimeout(() => speakText(result.answer), 300);
+        speakText(result.answer);
       }
     } catch {
+      if (!mounted.current) return;
       setMessages((prev) => [
         ...prev,
         {
@@ -218,7 +239,7 @@ export default function NlpChatPage() {
         },
       ]);
     } finally {
-      setIsLoading(false);
+      if (mounted.current) setIsLoading(false);
     }
   };
 
@@ -292,7 +313,7 @@ export default function NlpChatPage() {
             </button>
             {/* Close / Back button */}
             <a
-              href="/nlp"
+              href={lessonId ? `/nlp?lesson=${lessonId}` : "/nlp"}
               className="p-2 rounded-lg bg-gray-800 hover:bg-red-600/30 text-gray-400 hover:text-red-300 transition-colors"
               title="סגור וחזור לקורס"
             >
@@ -305,6 +326,14 @@ export default function NlpChatPage() {
       {/* Messages area with avatar */}
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-4 py-6">
+          {currentLesson && <p className="text-sm text-amber-200 mb-3">שיעור {currentLesson.id}: {currentLesson.title}</p>}
+          <label className="flex flex-wrap items-center gap-2 text-sm text-white mb-3">בסיס התשובה
+            <select value={knowledgeMode} onChange={event => setKnowledgeMode(event.target.value as typeof knowledgeMode)} className="bg-gray-800 rounded-lg p-2 max-w-full">
+              <option value="expanded">חומרי הקורס והרחבה מידע כללי</option>
+              <option value="course">חומרי הקורס בלבד</option>
+            </select>
+          </label>
+          <p className="text-xs text-gray-300 mb-4">עוזר AI ללא חיפוש אינטרנט בזמן אמת. קטעי הקורס שנשלפו מוצגים לצד התשובות.</p>
           {/* Avatar + Welcome — shown when no messages */}
           {messages.length === 0 && (
             <div className="flex flex-col items-center py-10">
@@ -364,6 +393,7 @@ export default function NlpChatPage() {
                     {msg.role === "assistant" ? (
                       <div className="prose prose-invert prose-sm max-w-none">
                         <Streamdown>{msg.content}</Streamdown>
+                        {msg.sources && <MentorSources sources={msg.sources} />}
                       </div>
                     ) : (
                       <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
@@ -422,6 +452,7 @@ export default function NlpChatPage() {
           <div className="flex items-end gap-2 bg-gray-800/50 border border-gray-700 rounded-2xl px-3 py-2">
             <textarea
               ref={textareaRef}
+                  maxLength={2000}
               value={input}
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
