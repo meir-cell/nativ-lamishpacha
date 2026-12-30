@@ -33,6 +33,8 @@ export default function NlpChatPage() {
   const [knowledgeMode, setKnowledgeMode] = useState<"course" | "expanded">("expanded");
   const currentLesson = lessons.find(lesson => lesson.id === Number(new URLSearchParams(window.location.search).get("lesson")));
   const lessonId = currentLesson?.id;
+  const mounted = useRef(true);
+  const speechGeneration = useRef(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -82,6 +84,7 @@ export default function NlpChatPage() {
       };
 
       recognitionRef.current = recognition;
+      return () => { recognition.onresult = null; recognition.onend = null; recognition.onerror = null; recognition.abort(); };
     }
   }, []);
 
@@ -102,6 +105,7 @@ export default function NlpChatPage() {
   const trpcClientRef = useRef(trpcUtils.client);
 
   const speakText = useCallback((text: string) => {
+    const generation = ++speechGeneration.current;
     try { window.speechSynthesis?.cancel(); } catch {}
     if (chatControllerRef.current) { chatControllerRef.current.stop(); chatControllerRef.current = null; }
     if (openaiChatCtrlRef.current) { openaiChatCtrlRef.current.stop(); openaiChatCtrlRef.current = null; }
@@ -143,10 +147,10 @@ export default function NlpChatPage() {
       .then((r) => r.json())
       .then((data: any) => {
         const nikudText: string = data?.result?.data?.json?.text ?? text;
-        doSpeak(nikudText);
+        if (mounted.current && generation === speechGeneration.current) doSpeak(nikudText);
       })
       .catch(() => {
-        doSpeak(text);
+        if (mounted.current && generation === speechGeneration.current) doSpeak(text);
       });
   }, [ttsSettings]);
 
@@ -178,11 +182,21 @@ export default function NlpChatPage() {
   };
 
   const stopSpeaking = () => {
+    speechGeneration.current++;
     if (openaiChatCtrlRef.current) { openaiChatCtrlRef.current.stop(); openaiChatCtrlRef.current = null; }
     if (chatControllerRef.current) { chatControllerRef.current.stop(); chatControllerRef.current = null; }
     try { window.speechSynthesis?.cancel(); } catch {}
     setIsSpeaking(false);
   };
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false; speechGeneration.current++;
+      openaiChatCtrlRef.current?.stop(); chatControllerRef.current?.stop();
+      try { window.speechSynthesis?.cancel(); } catch {}
+    };
+  }, []);
 
   const sendMessage = async () => {
     const trimmed = input.trim();
@@ -204,6 +218,7 @@ export default function NlpChatPage() {
         newMessage: trimmed, lessonId, knowledgeMode,
       });
 
+      if (!mounted.current) return;
       const assistantMessage: Message = {
         role: "assistant",
         content: result.answer, sources: result.sources,
@@ -212,10 +227,10 @@ export default function NlpChatPage() {
 
       // Auto-speak response if enabled
       if (autoSpeak) {
-        // Small delay to let the UI update first
-        setTimeout(() => speakText(result.answer), 300);
+        speakText(result.answer);
       }
     } catch {
+      if (!mounted.current) return;
       setMessages((prev) => [
         ...prev,
         {
@@ -224,7 +239,7 @@ export default function NlpChatPage() {
         },
       ]);
     } finally {
-      setIsLoading(false);
+      if (mounted.current) setIsLoading(false);
     }
   };
 
@@ -437,6 +452,7 @@ export default function NlpChatPage() {
           <div className="flex items-end gap-2 bg-gray-800/50 border border-gray-700 rounded-2xl px-3 py-2">
             <textarea
               ref={textareaRef}
+                  maxLength={2000}
               value={input}
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
