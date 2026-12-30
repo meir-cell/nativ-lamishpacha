@@ -20,6 +20,7 @@ import { TTS_LANGUAGES, filterVoicesByGender } from "@/lib/ttsConfig";
 import { NaturalSpeechController, splitIntoSentences } from "@/lib/naturalSpeech";
 import { OpenAITtsController, getOpenAIVoiceForGender } from "@/lib/openaiTts";
 import { useTtsSettings } from "@/hooks/useTtsSettings";
+import LessonMentor from "./course/LessonMentor";
 import TalkingAvatar from "./TalkingAvatar";
 
 // Map icon name string → Lucide component
@@ -1196,6 +1197,9 @@ export default function LessonPlayer({ lesson, initialSlide = 0, onSlideChange }
           ))}
         </div>
       </div>
+
+      <LessonMentor key={lesson.id} lessonId={lesson.id} lessonTitle={lesson.title}
+        sectionTitle={slide.type === "title" ? "מבוא" : slide.title} onOpen={() => { if (isPlaying) handlePause(); }} />
 
       {/* ── PROGRESS BAR ── */}
       <div style={{ background: "oklch(0.10 0.01 265)", height: "3px" }}>

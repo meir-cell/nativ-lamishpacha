@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { lessons } from "@/lib/courseData";
+import MentorSources, { type MentorSource } from "@/components/course/MentorSources";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -16,6 +18,7 @@ import TalkingAvatar from "@/components/TalkingAvatar";
 interface Message {
   role: "user" | "assistant";
   content: string;
+  sources?: MentorSource[];
 }
 
 export default function NlpChatPage() {
@@ -26,7 +29,10 @@ export default function NlpChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [knowledgeMode, setKnowledgeMode] = useState<"course" | "expanded">("expanded");
+  const currentLesson = lessons.find(lesson => lesson.id === Number(new URLSearchParams(window.location.search).get("lesson")));
+  const lessonId = currentLesson?.id;
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -194,13 +200,13 @@ export default function NlpChatPage() {
 
     try {
       const result = await conversationMutation.mutateAsync({
-        messages: messages.slice(-20), // Keep last 20 messages for context
-        newMessage: trimmed,
+        messages: messages.slice(-10).map(({ role, content }) => ({ role, content: content.slice(0, 6000) })), // Keep last 20 messages for context
+        newMessage: trimmed, lessonId, knowledgeMode,
       });
 
       const assistantMessage: Message = {
         role: "assistant",
-        content: result.answer,
+        content: result.answer, sources: result.sources,
       };
       setMessages((prev) => [...prev, assistantMessage]);
 
@@ -292,7 +298,7 @@ export default function NlpChatPage() {
             </button>
             {/* Close / Back button */}
             <a
-              href="/nlp"
+              href={lessonId ? `/nlp?lesson=${lessonId}` : "/nlp"}
               className="p-2 rounded-lg bg-gray-800 hover:bg-red-600/30 text-gray-400 hover:text-red-300 transition-colors"
               title="סגור וחזור לקורס"
             >
@@ -305,6 +311,14 @@ export default function NlpChatPage() {
       {/* Messages area with avatar */}
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-4 py-6">
+          {currentLesson && <p className="text-sm text-amber-200 mb-3">שיעור {currentLesson.id}: {currentLesson.title}</p>}
+          <label className="flex flex-wrap items-center gap-2 text-sm text-white mb-3">בסיס התשובה
+            <select value={knowledgeMode} onChange={event => setKnowledgeMode(event.target.value as typeof knowledgeMode)} className="bg-gray-800 rounded-lg p-2 max-w-full">
+              <option value="expanded">חומרי הקורס והרחבה מידע כללי</option>
+              <option value="course">חומרי הקורס בלבד</option>
+            </select>
+          </label>
+          <p className="text-xs text-gray-300 mb-4">עוזר AI ללא חיפוש אינטרנט בזמן אמת. קטעי הקורס שנשלפו מוצגים לצד התשובות.</p>
           {/* Avatar + Welcome — shown when no messages */}
           {messages.length === 0 && (
             <div className="flex flex-col items-center py-10">
@@ -364,6 +378,7 @@ export default function NlpChatPage() {
                     {msg.role === "assistant" ? (
                       <div className="prose prose-invert prose-sm max-w-none">
                         <Streamdown>{msg.content}</Streamdown>
+                        {msg.sources && <MentorSources sources={msg.sources} />}
                       </div>
                     ) : (
                       <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
