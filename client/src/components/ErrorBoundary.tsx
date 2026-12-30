@@ -24,20 +24,16 @@ class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex items-center justify-center min-h-screen p-8 bg-background">
+        <div role="alert" dir="rtl" className="flex items-center justify-center min-h-screen p-4 bg-background">
           <div className="flex flex-col items-center w-full max-w-2xl p-8">
             <AlertTriangle
               size={48}
               className="text-destructive mb-6 flex-shrink-0"
             />
 
-            <h2 className="text-xl mb-4">An unexpected error occurred.</h2>
+            <h2 className="text-xl mb-4">אירעה תקלה בטעינת העמוד</h2>
+            <p className="mb-6 text-center">אפשר לנסות לטעון מחדש או לחזור לדף הבית.</p>
 
-            <div className="p-4 w-full rounded bg-muted overflow-auto mb-6">
-              <pre className="text-sm text-muted-foreground whitespace-break-spaces">
-                {this.state.error?.stack}
-              </pre>
-            </div>
 
             <button
               onClick={() => window.location.reload()}
@@ -48,8 +44,9 @@ class ErrorBoundary extends Component<Props, State> {
               )}
             >
               <RotateCcw size={16} />
-              Reload Page
+              טעינה מחדש
             </button>
+            <a href="/" className="mt-4 underline">חזרה לדף הבית</a>
           </div>
         </div>
       );

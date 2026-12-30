@@ -47,8 +47,12 @@ const trpcClient = trpc.createClient({
       url: "/api/trpc",
       transformer: superjson,
       headers() {
-        const token = localStorage.getItem("nlp_course_token");
-        return token ? { "x-course-token": token } : {};
+        try {
+          const token = localStorage.getItem("nlp_course_token");
+          return token ? { "x-course-token": token } : {};
+        } catch {
+          return {};
+        }
       },
       fetch(input, init) {
         return globalThis.fetch(input, {

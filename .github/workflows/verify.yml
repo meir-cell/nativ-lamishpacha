@@ -2,7 +2,8 @@ name: Application verification
 on:
   push:
     branches:
-      - seo/privacy-first-measurement
+      - main
+      - maintenance/**
   pull_request:
     branches:
       - main

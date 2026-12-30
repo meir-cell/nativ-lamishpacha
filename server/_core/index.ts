@@ -12,7 +12,9 @@ import { canonicalRedirect, registerSeoRoutes } from "./seo";
 import cookieParser from "cookie-parser";
 import { SignJWT, jwtVerify } from "jose";
 import { randomBytes } from "crypto";
-import { sendEmail } from "./email";
+import { sendEmail, isEmailConfigured } from "./email";
+import { verifyAdminPassword, resetAdminPassword } from "../adminCredentials";
+import { SEO_ORIGIN } from "../../shared/seo";
 import * as archiverLib from "archiver";
 function createArchive(format: string, opts?: any) {
   if (format === "zip") return new (archiverLib as any).ZipArchive(opts);
@@ -93,6 +95,13 @@ async function startServer() {
           userAgent VARCHAR(512),
           details TEXT,
           createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      await (dbConn as any).$client.promise().execute(`
+        CREATE TABLE IF NOT EXISTS admin_credentials (
+          username VARCHAR(100) PRIMARY KEY,
+          passwordHash VARCHAR(255) NOT NULL,
+          updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         )
       `);
       await (dbConn as any).$client.promise().execute(`
@@ -487,9 +496,10 @@ async function startServer() {
 
   // ─── Admin Auth Helpers ──────────────────────────────────────────────────────
   const ADMIN_COOKIE = "admin_session";
-  const ADMIN_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || "admin-secret");
+  const ADMIN_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || "");
 
   async function signAdminJwt(username: string, rememberMe: boolean): Promise<string> {
+    if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET is required");
     const expiresIn = rememberMe ? "30d" : "24h";
     return new SignJWT({ username, role: "admin" })
       .setProtectedHeader({ alg: "HS256" })
@@ -499,6 +509,7 @@ async function startServer() {
   }
 
   async function verifyAdminJwt(token: string): Promise<{ username: string } | null> {
+    if (!process.env.JWT_SECRET) return null;
     try {
       const { payload } = await jwtVerify(token, ADMIN_SECRET, { algorithms: ["HS256"] });
       if (payload.role !== "admin" || typeof payload.username !== "string" || payload.username !== (process.env.ADMIN_USERNAME || "ynr@college.org")) return null;
@@ -538,9 +549,15 @@ async function startServer() {
   app.post("/api/admin/login", async (req, res) => {
     const { username, password, rememberMe } = req.body as { username?: string; password?: string; rememberMe?: boolean };
     const expectedUser = process.env.ADMIN_USERNAME || "ynr@college.org";
-    const expectedPass = process.env.ADMIN_PASSWORD || "meir@054";
+    const expectedPass = process.env.ADMIN_PASSWORD;
+    if (!expectedPass || !process.env.JWT_SECRET) return res.status(503).json({ error: "כניסת הניהול אינה מוגדרת" });
 
-    if (!username || !password || username !== expectedUser || password !== expectedPass) {
+    let passwordValid = false;
+    if (typeof username === "string" && typeof password === "string" && username === expectedUser && password.length <= 256) {
+      try { passwordValid = await verifyAdminPassword(username, password); }
+      catch { return res.status(503).json({ error: "מערכת הכניסה אינה זמינה כרגע" }); }
+    }
+    if (!passwordValid || typeof username !== "string") {
       await logAdminActivity("login_failed", username || "unknown", req, "Invalid credentials");
       return res.status(401).json({ error: "שם משתמש או סיסמה שגויים" });
     }
@@ -640,7 +657,8 @@ async function startServer() {
 
   // POST /api/admin/forgot-password
   app.post("/api/admin/forgot-password", async (req, res) => {
-    const origin = (req.body as any).origin || "https://www.nativ-lamishpacha.com";
+    const origin = SEO_ORIGIN;
+    if (!isEmailConfigured() || !ENV.ownerEmail) return res.status(503).json({ error: "שירות איפוס הסיסמה אינו מוגדר. יש לפנות למנהל האתר" });
     try {
       const token = randomBytes(32).toString("hex");
       const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
@@ -670,9 +688,10 @@ async function startServer() {
           return res.json({ ok: true });
         }
       }
-      // SMTP not configured — return URL directly (dev mode)
-      await logAdminActivity("forgot_password_request", "admin", req, "SMTP not configured, URL returned");
-      return res.json({ ok: true, resetUrl });
+      await (dbConn2 as any).$client.promise().execute(
+        "UPDATE admin_password_reset_tokens SET usedAt = NOW() WHERE token = ?", [token]
+      );
+      return res.status(503).json({ error: "לא ניתן לשלוח את קישור האיפוס כרגע" });
     } catch (e) {
       console.error("[Admin] forgot-password error:", e);
       return res.status(500).json({ error: "שגיאה בשליחת הקישור" });
@@ -682,34 +701,15 @@ async function startServer() {
   // POST /api/admin/reset-password
   app.post("/api/admin/reset-password", async (req, res) => {
     const { token, newPassword } = req.body as { token?: string; newPassword?: string };
-    if (!token || !newPassword || newPassword.length < 8) {
+    if (typeof token !== "string" || typeof newPassword !== "string" || newPassword.length < 8) {
       return res.status(400).json({ error: "נתונים חסרים או סיסמה קצרה מדי" });
     }
     try {
-      const db = await import("../db.js");
-      const dbConnR = await db.getDb();
-      if (!dbConnR) return res.status(500).json({ error: "DB not available" });
-      const [rows] = await (dbConnR as any).$client.promise().execute(
-        `SELECT * FROM admin_password_reset_tokens WHERE token = ? AND usedAt IS NULL AND expiresAt > NOW()`,
-        [token]
-      ) as any;
-      if (!rows || rows.length === 0) {
-        return res.status(400).json({ error: "קישור לא תקף או שפג תוקפו" });
+      if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token) || typeof newPassword !== "string" || Buffer.byteLength(newPassword, "utf8") > 72) {
+        return res.status(400).json({ error: "נתוני איפוס לא תקינים" });
       }
-      // Mark token as used
-      await (dbConnR as any).$client.promise().execute(
-        `UPDATE admin_password_reset_tokens SET usedAt = NOW() WHERE token = ?`,
-        [token]
-      );
-      // Store new password in DB (we use a simple table for this)
-      // Since ADMIN_PASSWORD is an env var on Railway, we store the override in DB
-      await (dbConnR as any).$client.promise().execute(
-        `INSERT INTO admin_activity_log (action, username, ipAddress, details) VALUES ('password_reset', 'admin', ?, ?)`,
-        [(req.headers["x-forwarded-for"] as string || req.socket.remoteAddress || "").split(",")[0].trim().slice(0, 64),
-         `new_password_hash:${Buffer.from(newPassword).toString("base64")}`]
-      );
-      // NOTE: In production, the new password is stored as base64 in the log.
-      // The next login check will also check this override.
+      const changed = await resetAdminPassword(token, process.env.ADMIN_USERNAME || "ynr@college.org", newPassword);
+      if (!changed) return res.status(400).json({ error: "קישור לא תקף או שפג תוקפו" });
       await logAdminActivity("password_reset", "admin", req);
       return res.json({ ok: true });
     } catch (e) {

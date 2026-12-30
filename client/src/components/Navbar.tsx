@@ -22,7 +22,8 @@ export default function Navbar() {
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
-    window.addEventListener("scroll", onScroll);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
@@ -102,7 +103,7 @@ export default function Navbar() {
         </a>
 
         {/* Desktop nav */}
-        <nav className="hidden md:flex items-center gap-5">
+        <nav className="hidden lg:flex items-center gap-5">
           <a
             href="/"
             onClick={(e) => { e.preventDefault(); window.location.href = '/'; }}
@@ -183,7 +184,7 @@ export default function Navbar() {
 
         {/* Mobile menu toggle */}
         <button
-          className="md:hidden p-2 rounded-lg"
+          className="lg:hidden p-2 rounded-lg"
           style={{ color: "var(--brand-dark)" }}
           onClick={() => setMenuOpen(!menuOpen)}
           ref={mobileToggleRef}
@@ -199,8 +200,8 @@ export default function Navbar() {
       {menuOpen && (
         <div
           id="mobile-navigation"
-          className="md:hidden absolute top-full right-0 left-0 shadow-xl"
-          style={{ background: "var(--brand-cream)" }}
+          className="lg:hidden absolute top-full right-0 left-0 shadow-xl overflow-y-auto overscroll-contain"
+          style={{ background: "var(--brand-cream)", maxHeight: "calc(100dvh - 72px)", paddingBottom: "env(safe-area-inset-bottom)" }}
         >
           <div className="container py-4 flex flex-col gap-1">
             <a

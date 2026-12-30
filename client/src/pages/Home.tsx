@@ -881,8 +881,7 @@ function Footer({ sc }: { sc: (key: string, fallback?: string) => string }) {
             <span>{sc("footer.copyright", "© 2026 נתיב למשפחה — מאיר שמעון עשור. כל הזכויות שמורות.")}</span>
             <span className="hidden sm:inline" style={{ color: "rgba(255,255,255,0.15)" }}>|</span>
             <a href="/accessibility" className="hover:text-white/60 transition-colors">הצהרת נגישות</a>
-            <span className="hidden sm:inline" style={{ color: "rgba(255,255,255,0.15)" }}>|</span>
-            <a href="/terms" className="hover:text-white/60 transition-colors">תנאי שימוש</a>
+
           </div>
         </div>
 

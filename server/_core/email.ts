@@ -6,12 +6,16 @@
  */
 import nodemailer from "nodemailer";
 
+export function isEmailConfigured() {
+  return Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
 function getTransporter() {
-  // Use env vars if set, otherwise fall back to hardcoded Gmail credentials
+  // Credentials belong in the deployment environment, never in source control.
   const host = process.env.SMTP_HOST || "smtp.gmail.com";
   const port = parseInt(process.env.SMTP_PORT || "587", 10);
-  const user = process.env.SMTP_USER || "meir@ynrcollege.org";
-  const pass = process.env.SMTP_PASS || "dxul dlhw lfho kjbg";
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
 
   if (!host || !user || !pass) {
     return null;
@@ -21,6 +25,9 @@ function getTransporter() {
     host,
     port,
     secure: port === 465,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
     auth: { user, pass },
   });
 }
@@ -59,7 +66,7 @@ export function buildFirstLessonEmail(opts: {
   unsubscribeToken: string;
 }): { subject: string; html: string; text: string } {
   const { fullName, lessonTitle, siteUrl, unsubscribeToken } = opts;
-  const unsubscribeUrl = `${siteUrl}/unsubscribe?token=${unsubscribeToken}`;
+  const unsubscribeUrl = `${siteUrl}/nlp/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`;
   const firstName = fullName.split(" ")[0];
 
   const subject = `תודה ${firstName}! סיימת את השיעור הראשון שלך ב-NLP Practitioner 🧠`;
@@ -218,7 +225,7 @@ export function buildReEngagementEmail(opts: {
 }): { subject: string; html: string; text: string } {
   const { fullName, siteUrl, resumeUrl, lastLessonTitle, unsubscribeToken } = opts;
   const ctaUrl = resumeUrl ?? siteUrl;
-  const unsubscribeUrl = `${siteUrl}/unsubscribe?token=${unsubscribeToken}`;
+  const unsubscribeUrl = `${siteUrl}/nlp/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`;
   const firstName = fullName.split(" ")[0];
 
   const subject = `${firstName}, הקורס מחכה לך 🧠 — תכנים חדשים נוספו!`;

@@ -1,6 +1,7 @@
 import type { Express, Request } from "express";
 import { hasIndependentStorage, hasStoredObject, normalizeStorageKey, putStoredObject } from "./independentStorage";
 import { ENV } from "./_core/env";
+import { SEO_ORIGIN } from "../shared/seo";
 import { getDb } from "./db";
 
 type State = { running: boolean; total: number; copied: number; skipped: number; failed: string[]; startedAt?: string; finishedAt?: string };
@@ -58,7 +59,7 @@ export function registerStorageMigration(app: Express, authenticate: (req: Reque
   });
   app.post("/api/admin/storage-transfer", async (req, res) => {
     if (!await authenticate(req)) return res.status(401).json({ error: "Unauthorized" });
-    if (req.headers.origin !== "https://nativ-lamishpacha.com") return res.status(403).json({ error: "Invalid origin" });
+    if (![SEO_ORIGIN, "https://nativ-lamishpacha.com"].includes(req.headers.origin || "")) return res.status(403).json({ error: "Invalid origin" });
     if (!hasIndependentStorage() || !ENV.forgeApiUrl || !ENV.forgeApiKey) return res.status(503).json({ error: "Migration storage is not configured" });
     if (state.running) return res.status(409).json({ error: "Migration is already running" });
     const input = req.body?.keys;
