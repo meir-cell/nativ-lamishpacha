@@ -316,3 +316,13 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Keep long Hebrew/Latin links and article media inside narrow screens. */
+.article-content { overflow-wrap: anywhere; min-width: 0; }
+.article-content img, .article-content video { max-width: 100%; height: auto; }
+.article-content pre { max-width: 100%; overflow-x: auto; }
+.article-content table { display: block; max-width: 100%; overflow-x: auto; }
+section[id] { scroll-margin-top: 6rem; }
+@media (max-width: 639px) {
+  input, textarea, select { font-size: max(16px, 1em); }
+}

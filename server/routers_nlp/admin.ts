@@ -8,6 +8,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { publicProcedure, router } from "../_core/trpc";
+import { verifyAdmin } from "../routers_admin/_adminAuth";
 import { getDb } from "../db";
 import { registrations, certificates, moduleExamResults, lessonProgress } from "../../drizzle/schema";
 import { eq, count } from "drizzle-orm";
@@ -37,7 +38,7 @@ async function checkAdmin(input: { adminSecret?: string; ownerToken?: string }, 
   }
 
   // Method 3: Owner token (registration JWT with owner email)
-  if (input.ownerToken) {
+  if (input.ownerToken && process.env.JWT_SECRET) {
     try {
       const payload = jwt.verify(input.ownerToken, JWT_SECRET) as { id: number; email: string };
       const ownerEmail = process.env.OWNER_EMAIL || "";
@@ -49,22 +50,9 @@ async function checkAdmin(input: { adminSecret?: string; ownerToken?: string }, 
     }
   }
 
-  // Method 4: admin_session cookie (set by /admin login on Railway)
+  // Method 4: the same role-checked administrator session used by content management.
   if (ctx?.req) {
-    try {
-      const parsed = ctx.req?.cookies?.admin_session;
-      const cookieHeader = ctx.req?.headers?.cookie || "";
-      const match = cookieHeader.match(/admin_session=([^;]+)/);
-      const token = parsed || (match ? match[1] : null);
-      if (token) {
-        const { jwtVerify } = await import("jose");
-        const jwtSecret = new TextEncoder().encode(process.env.JWT_SECRET || "admin-secret");
-        await jwtVerify(token, jwtSecret);
-        return; // Access granted — admin_session cookie
-      }
-    } catch {
-      // Cookie invalid, fall through
-    }
+    try { await verifyAdmin(ctx); return; } catch { /* Try no other cookie identity. */ }
   }
 
   throw new TRPCError({ code: "UNAUTHORIZED", message: "גישה אסורה" });
@@ -82,8 +70,8 @@ export const adminRouter = router({
 
       const host = process.env.SMTP_HOST || "smtp.gmail.com";
       const port = parseInt(process.env.SMTP_PORT || "587", 10);
-      const user = process.env.SMTP_USER || "meir@ynrcollege.org";
-      const pass = process.env.SMTP_PASS || "rkzryywi ybsjumvf";
+      const user = process.env.SMTP_USER;
+      const pass = process.env.SMTP_PASS;
 
       if (!host || !user || !pass) {
         return {

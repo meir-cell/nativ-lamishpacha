@@ -1,3 +1,5 @@
+import { SEO_ORIGIN } from "../../shared/seo";
+import { isEmailConfigured } from "../_core/email";
 import { TRPCError } from "@trpc/server";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -145,6 +147,7 @@ export const registrationRouter = router({
   forgotPassword: publicProcedure
     .input(z.object({ email: z.string().email(), origin: z.string() }))
     .mutation(async ({ input }) => {
+      if (!isEmailConfigured()) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "שירות איפוס הסיסמה אינו זמין כרגע" });
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database unavailable" });
 
@@ -166,7 +169,7 @@ export const registrationRouter = router({
         .set({ passwordResetToken: resetToken, passwordResetExpiry: expiry })
         .where(eq(registrations.id, rows[0].id));
 
-      const resetUrl = `${input.origin}/reset-password?token=${resetToken}`;
+      const resetUrl = `${SEO_ORIGIN}/nlp/reset-password?token=${resetToken}`;
       const firstName = rows[0].fullName.split(" ")[0];
 
       const { sendEmail } = await import("../_core/email");
