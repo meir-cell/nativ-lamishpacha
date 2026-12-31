@@ -1,8 +1,8 @@
 import { parseArticleQuiz } from "@shared/articleQuiz";
 import { usePublishedArticles, type PublicArticle } from "@/hooks/usePublishedArticles";
 import { useSEO } from "@/hooks/useSEO";
-import { detailSeo, pageSeo } from "@shared/seo";
-import { relatedArticles } from "@shared/seoContent";
+import { detailSeo, pageSeo, preferredArticleSlug } from "@shared/seo";
+import { relatedArticles, articleFurtherReading } from "@shared/seoContent";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { Streamdown } from 'streamdown';
 
@@ -3009,6 +3009,14 @@ function ArticleModal({ article, articles, onClose }: { article: PublicArticle |
               </ul>
             </section>
           )}
+          {articleFurtherReading(article).length > 0 && (
+            <section className="mt-6 pt-5 border-t" aria-label="מידע נוסף">
+              <h3 className="font-bold text-lg mb-3">מידע נוסף</h3>
+              <ul className="space-y-2">{articleFurtherReading(article).map(item =>
+                <li key={item.path}><a href={item.path} className="underline underline-offset-4">{item.label}</a></li>
+              )}</ul>
+            </section>
+          )}
           {/* Share buttons */}
           <div className="mt-6 pt-5 border-t" style={{ borderColor: "rgba(196,149,106,0.15)" }}>
             <ShareButtons title={article.title} url={articleUrl} />
@@ -3047,7 +3055,8 @@ export default function ArticlesPage() {
     slug: selectedArticle.slug, title: selectedArticle.title,
     description: selectedArticle.excerpt || selectedArticle.content.replace(/\s+/g, " ").slice(0, 150),
     image: selectedArticle.img,
-  }) : params.slug && !isLoading && !isError ? { ...pageSeo(""), title: "המאמר אינו זמין | נתיב למשפחה" } : null, [selectedArticle, params.slug, isLoading, isError]);
+    canonicalSlug: preferredArticleSlug(selectedArticle.slug, articles),
+  }) : params.slug && !isLoading && !isError ? { ...pageSeo(""), title: "המאמר אינו זמין | נתיב למשפחה" } : null, [selectedArticle, articles, params.slug, isLoading, isError]);
   useSEO("articles", detail, !!params.slug && (isLoading || isError));
 
   const parseDate = (d: string): number => {

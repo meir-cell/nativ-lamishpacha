@@ -1,3 +1,4 @@
+import { RecommendedReading } from "@/components/RecommendedReading";
 import { useSEO } from "@/hooks/useSEO";
 import { Users, CheckCircle2, ArrowLeft, Scale, Clock, FileText, Handshake } from "lucide-react";
 import {
@@ -12,7 +13,7 @@ import { ListenButton } from "@/components/ListenButton";
 const LISTEN_TEXT = "גישור טיפולי — מוצא ממבוי סתום בדרך מכובדת. גישור טיפולי מאפשר לפתור סכסוכים מורכבים — גירושין, חלוקת רכוש, מזונות ומשמורת — בדרך מהירה, זולה ומכבדת יותר מהליכים משפטיים מסורתיים. ההליך נמשך שבועות עד חודשים בלבד, לעומת שנים בבית משפט או בית דין. עלות הגישור נמוכה משמעותית מהוצאות משפטיות ממוצעות. במיוחד כשיש ילדים משותפים, הגישור מאפשר לשמור על שיתוף פעולה עתידי.";
 
 const HERO_IMG =
-  "/manus-storage/photo_1573497620053_76074ca7.jpg";
+  "/images/mediation-agreement.jpg";
 
 const advantages = [
   {
@@ -383,6 +384,7 @@ export default function Mediation() {
 
       <TestimonialsStrip items={testimonials} />
       <FAQ items={faqs} />
+      <RecommendedReading page="gishur" />
       <ContactCTA title="מוכן להתחיל בגישור?" />
     </ServicePage>
   );

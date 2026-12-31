@@ -14,8 +14,8 @@ import AnalyticsPreferences from "@/components/AnalyticsPreferences";
 import { stopAnalytics, trackAnalyticsEvent } from "@/lib/analytics";
 import { useSiteContent } from "@/hooks/useSiteContent";
 
-const HERO_IMG = "/manus-storage/hero_family_13d15f66.webp";
-const ABOUT_IMG = "/manus-storage/courtroom_93b9f0ff.jpg";
+const HERO_IMG = "/images/family-consultation.webp";
+const ABOUT_IMG = "/images/professional-guidance.jpg";
 
 // Intersection Observer hook for animations
 function useInView(threshold = 0.15) {
@@ -53,7 +53,7 @@ function AnimatedSection({ children, className = "", delay = 0 }: { children: Re
 // ── HERO ──────────────────────────────────────────────────────────────────────
 function HeroSection({ sc }: { sc: (key: string, fallback?: string) => string }) {
   return (
-    <section id="hero" className="relative min-h-screen flex items-center justify-center overflow-hidden">
+    <section id="hero" className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[#3D2314]">
       {/* Background image */}
       <img src={HERO_IMG} alt="" fetchPriority="high" decoding="async"
         className="absolute inset-0 w-full h-full object-cover object-center" />
@@ -882,7 +882,7 @@ function Footer({ sc }: { sc: (key: string, fallback?: string) => string }) {
             <span className="hidden sm:inline" style={{ color: "rgba(255,255,255,0.15)" }}>|</span>
             <a href="/accessibility" className="hover:text-white/60 transition-colors">הצהרת נגישות</a>
             <span className="hidden sm:inline" style={{ color: "rgba(255,255,255,0.15)" }}>|</span>
-            <a href="/terms" className="hover:text-white/60 transition-colors">תנאי שימוש</a>
+            <a href="/nlp/terms" className="hover:text-white/60 transition-colors">תקנון קורס NLP</a>
           </div>
         </div>
 

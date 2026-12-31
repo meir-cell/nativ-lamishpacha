@@ -1,25 +1,20 @@
 import type { Express, Request } from "express";
-import { eq, desc } from "drizzle-orm";
-import { articles, seoSettings } from "../../drizzle/schema";
+import { eq } from "drizzle-orm";
+import { seoSettings } from "../../drizzle/schema";
 import { getDb } from "../db";
-import { getPublishedArticles } from "../publicArticles";
-import { BOOKS } from "../../shared/books-data";
-import { faqSections, relatedArticles, serviceContent } from "../../shared/seoContent";
-import { SEO_ORIGIN, SEO_PAGES, pageSeo, detailSeo, isPrivatePage, structuredData, type SeoMeta } from "../../shared/seo";
+import { getPublishedArticles, getPublishedArticleCatalog as catalog } from "../publicArticles";
+import { BOOKS, relatedBooks, type BookOGData } from "../../shared/books-data";
+import { faqSections, relatedArticles, serviceContent, readingSlugs, recommendedReading, articleFurtherReading, type ReadingPage } from "../../shared/seoContent";
+import { SEO_ORIGIN, SEO_PAGES, pageSeo, detailSeo, canonicalUrl, preferredArticleSlug, isPrivatePage, structuredData, type SeoMeta } from "../../shared/seo";
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const link = (url: string, label: string) => `<a href="${escapeHtml(url)}">${escapeHtml(label)}</a>`;
 const pathFor = (kind: "articles" | "books", slug: string) => `/${kind}/${encodeURIComponent(slug)}`;
 const navigation = () => `<nav aria-label="ניווט באתר"><ul>${SEO_PAGES.map(p => `<li>${link(p.path, p.label)}</li>`).join("")}</ul></nav>`;
 const contact = '<p>ליצירת קשר: <a href="tel:0542111288">054-211-1288</a> · <a href="/#contact">טופס פנייה</a></p>';
-type CatalogArticle = { slug: string; title: string; excerpt: string | null; updatedAt: Date; category: string | null };
-async function catalog(): Promise<CatalogArticle[]> {
-  const db = await getDb();
-  if (!db) throw new Error("Article catalog unavailable");
-  return db.select({ slug: articles.slug, title: articles.title, excerpt: articles.excerpt, updatedAt: articles.updatedAt, category: articles.category }).from(articles).where(eq(articles.published, 1)).orderBy(desc(articles.sortOrder), desc(articles.createdAt));
-}
+type CatalogArticle = Awaited<ReturnType<typeof catalog>>[number];
 const articleList = (rows: CatalogArticle[]) => `<ul>${rows.map(a => `<li>${link(pathFor("articles", a.slug), a.title)}${a.excerpt ? `<p>${escapeHtml(a.excerpt)}</p>` : ""}</li>`).join("")}</ul>`;
-const bookList = () => `<ul>${BOOKS.map(b => `<li>${link(pathFor("books", b.slug), b.title)}<p>${escapeHtml(b.subtitle)}</p></li>`).join("")}</ul>`;
+const bookList = (books: readonly BookOGData[] = BOOKS) => `<ul>${books.map(b => `<li>${link(pathFor("books", b.slug), b.title)}<p>${escapeHtml(b.subtitle)} · ${escapeHtml(b.category)} · ${b.pages} עמודים</p></li>`).join("")}</ul>`;
 // Plain, escaped content from the same published article shown in the interactive client.
 // Never render arbitrary author HTML or execute embedded scripts.
 const articleText = (content: string) => content.split(/\r?\n/).filter(line => line.trim()).map(line => {
@@ -59,7 +54,7 @@ export function registerSeoRoutes(app: Express) {
       const entries = [
         ...SEO_PAGES.map(p => ({ path: p.path as string, modified: "" })),
         ...BOOKS.map(b => ({ path: pathFor("books", b.slug), modified: "" })),
-        ...rows.map(a => ({ path: pathFor("articles", a.slug), modified: a.updatedAt instanceof Date && Number.isFinite(a.updatedAt.getTime()) ? a.updatedAt.toISOString() : "" })),
+        ...rows.filter(a => preferredArticleSlug(a.slug, rows) === a.slug).map(a => ({ path: pathFor("articles", a.slug), modified: a.updatedAt instanceof Date && Number.isFinite(a.updatedAt.getTime()) ? a.updatedAt.toISOString() : "" })),
       ];
       const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.map(e => `  <url><loc>${escapeHtml(SEO_ORIGIN + e.path)}</loc>${e.modified ? `<lastmod>${e.modified}</lastmod>` : ""}</url>`).join("\n")}\n</urlset>`;
       res.type("application/xml").set("Cache-Control", "public, max-age=300").send(xml);
@@ -73,15 +68,15 @@ export function renderSeoHtml(template: string, meta: SeoMeta, body: string) {
     `<title>${escapeHtml(meta.title)}</title>`, tag("description", meta.description),
     tag("robots", meta.index ? "index, follow, max-image-preview:large" : "noindex, follow"),
     ...(meta.index ? [
-      `<link rel="canonical" href="${escapeHtml(SEO_ORIGIN + meta.path)}" />`,
+      `<link rel="canonical" href="${escapeHtml(canonicalUrl(meta))}" />`,
       tag("og:title", meta.ogTitle, true), tag("og:description", meta.ogDescription, true),
-      tag("og:type", meta.type, true), tag("og:url", SEO_ORIGIN + meta.path, true), tag("og:image", meta.image, true),
+      tag("og:type", meta.type, true), tag("og:url", canonicalUrl(meta), true), tag("og:image", meta.image, true),
       tag("og:locale", "he_IL", true), tag("og:site_name", "נתיב למשפחה", true),
       tag("twitter:card", "summary_large_image"), tag("twitter:title", meta.ogTitle), tag("twitter:description", meta.ogDescription), tag("twitter:image", meta.image),
       '<script type="application/ld+json">' + JSON.stringify(structuredData(meta)).replace(/</g, "\\u003c") + "</script>",
     ] : []),
   ];
-  if (meta.path === "/") tags.push('<link rel="preload" as="image" href="/manus-storage/hero_family_13d15f66.webp" fetchpriority="high" />');
+  if (meta.path === "/") tags.push('<link rel="preload" as="image" href="/images/family-consultation.webp" fetchpriority="high" />');
   return template.replace(/<title>[\s\S]*?<\/title>/i, "")
     .replace(/<meta\s+(?:name|property)="(?:description|keywords|robots|og:[^"]+|twitter:[^"]+)"[^>]*>/gi, "")
     .replace(/<\/head>/i, () => tags.join("\n") + "\n</head>")
@@ -109,6 +104,12 @@ export async function resolvePage(path: string): Promise<{ meta: SeoMeta; status
         const list = (items: string[]) => `<ul>${items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
         extra = `<section><h2>${escapeHtml(service.heading)}</h2><p>${escapeHtml(service.description)}</p><h2>נושאים שבהם ניתן לסייע</h2>${list(service.topics)}<h2>שלבי התהליך</h2>${list(service.steps)}<p>${link("/faq", "שאלות נפוצות")} · ${link("/#contact", "פגישת ייעוץ ראשונית ללא עלות")}</p></section>`;
       }
+      if (Object.hasOwn(readingSlugs, page.key)) {
+        try {
+          const reading = recommendedReading(await catalog(), page.key as ReadingPage);
+          if (reading.length) extra += `<section><h2>מאמרים מומלצים לקריאה</h2>${articleList(reading)}</section>`;
+        } catch { /* A temporary catalog outage must not take service pages offline. */ }
+      }
       if (page.key === "home") { extra = '<section><h2>השירותים שלנו</h2><ul>' + SEO_PAGES.filter(p => ["tipul-zugi", "gishur", "yiutz-mishpati"].includes(p.key)).map(p => '<li>' + link(p.path, p.label) + '<p>' + escapeHtml(p.description) + '</p></li>').join("") + '</ul><h2>מרכזי פגישות</h2><ul><li>ירושלים — רחוב בית הדפוס 30</li><li>פתח תקווה — רחוב ז׳בוטינסקי 100</li><li>באר שבע — רחוב האבות 64</li></ul></section>';
         // Match the homepage's public about and article sections.
         extra += '<section><h2>אודות מאיר שמעון עשור</h2><p>ליווי יחידים, זוגות ומשפחות בהתמודדות עם סכסוכים ואתגרי חיים מורכבים, בשילוב ידע משפטי והלכתי וכלים מעולם הטיפול והגישור.</p><p>' + link("/#contact", "פגישת ייעוץ ראשונית ללא עלות וללא התחייבות") + '</p></section>';
@@ -124,15 +125,20 @@ export async function resolvePage(path: string): Promise<{ meta: SeoMeta; status
         meta = detailSeo("article", { slug, title: article.title, description: article.excerpt || article.content.replace(/\s+/g, " ").slice(0, 150), image: article.img });
         extra = `<article>${articleText(article.content)}</article><p>${link("/articles", "כל המאמרים")}</p>`;
         try {
-          const related = relatedArticles(await catalog(), article);
+          const rows = await catalog();
+          const canonicalSlug = preferredArticleSlug(slug, rows);
+          if (canonicalSlug !== slug) meta.canonicalPath = pathFor("articles", canonicalSlug);
+          const related = relatedArticles(rows, article);
           if (related.length) extra += `<section><h2>מאמרים נוספים בנושא</h2>${articleList(related)}</section>`;
         } catch { /* Related links are optional; the article itself remains available. */ }
+        const further = articleFurtherReading(article);
+        if (further.length) extra += `<section><h2>מידע נוסף</h2><ul>${further.map(item => `<li>${link(item.path, item.label)}</li>`).join("")}</ul></section>`;
       } else status = 404;
     } else if (/^\/books\/[^/]+$/.test(path)) {
       const book = BOOKS.find(b => b.slug === decodeURIComponent(path.slice("/books/".length)));
       if (book) {
         meta = detailSeo("book", { slug: book.slug, title: book.title, description: book.description, image: "/og-book-image/" + book.slug + ".jpg" });
-        extra = `<p>${escapeHtml(book.subtitle)}</p><p>${link("/books", "כל הספרים")}</p>`;
+        extra = `<section><h2>${escapeHtml(book.subtitle)}</h2><p>${escapeHtml(book.category)} · ${book.pages} עמודים</p><p>${link(book.pdfUrl, "הורדת הספר בקובץ PDF")}</p></section><section><h2>ספרים נוספים לקריאה</h2>${bookList(relatedBooks(book))}</section><p>${link("/books", "כל הספרים")}</p>`;
       } else status = 404;
     } else if (isPrivatePage(path)) {
       return { meta, status: 200, body: "" };

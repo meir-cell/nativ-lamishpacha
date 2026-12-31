@@ -1,3 +1,4 @@
+import { RecommendedReading } from "@/components/RecommendedReading";
 import { faqSections } from "@shared/seoContent";
 import { useSEO } from "@/hooks/useSEO";
 import { useEffect, useRef, useState } from "react";
@@ -156,6 +157,8 @@ export default function FAQPage() {
           ))}
         </div>
       </section>
+
+      <RecommendedReading page="faq" />
 
       {/* CTA */}
       <section className="py-16" style={{ background: "var(--brand-dark)" }}>

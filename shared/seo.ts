@@ -14,7 +14,7 @@ export const SEO_PAGES = [
 ] as const;
 
 export type SeoOverride = { metaTitle?: string | null; metaDescription?: string | null; ogTitle?: string | null; ogDescription?: string | null; ogImage?: string | null };
-export type SeoMeta = { path: string; label: string; title: string; description: string; image: string; ogTitle: string; ogDescription: string; index: boolean; type: "website" | "article" | "book" };
+export type SeoMeta = { path: string; canonicalPath?: string; label: string; title: string; description: string; image: string; ogTitle: string; ogDescription: string; index: boolean; type: "website" | "article" | "book" };
 export const absoluteImage = (value?: string | null) => {
   try {
     const url = new URL(value || SEO_IMAGE, SEO_ORIGIN);
@@ -33,9 +33,22 @@ export function pageSeo(key: string, override?: SeoOverride | null): SeoMeta {
   const description = override?.metaDescription?.trim() || page?.description || "";
   return { path: page?.path || "", label: page?.label || "נתיב למשפחה", title, description, image: absoluteImage(override?.ogImage), ogTitle: override?.ogTitle?.trim() || title, ogDescription: override?.ogDescription?.trim() || description, index: !!page, type: "website" };
 }
-export function detailSeo(kind: "article" | "book", data: { slug: string; title: string; description: string; image?: string }): SeoMeta {
+// Keep the author's alternate edition accessible, while consolidating search
+// signals on the fuller article Google already selected. Do not canonicalize
+// to an unpublished or removed target.
+const preferredArticles: Readonly<Record<string, string>> = {
+  "gishur-min-hatorah-2": "gishur-min-hatorah",
+};
+export function preferredArticleSlug(slug: string, published: readonly { slug: string }[]): string {
+  const primary = Object.hasOwn(preferredArticles, slug) ? preferredArticles[slug] : undefined;
+  return primary && published.some(article => article.slug === primary) ? primary : slug;
+}
+export function canonicalUrl(meta: SeoMeta): string {
+  return SEO_ORIGIN + (meta.canonicalPath || meta.path);
+}
+export function detailSeo(kind: "article" | "book", data: { slug: string; title: string; description: string; image?: string; canonicalSlug?: string }): SeoMeta {
   const title = data.title + " | נתיב למשפחה";
-  return { path: "/" + (kind === "article" ? "articles" : "books") + "/" + encodeURIComponent(data.slug), label: data.title, title, description: data.description, image: absoluteImage(data.image), ogTitle: title, ogDescription: data.description, index: true, type: kind };
+  return { path: "/" + (kind === "article" ? "articles" : "books") + "/" + encodeURIComponent(data.slug), ...(kind === "article" && data.canonicalSlug && data.canonicalSlug !== data.slug ? { canonicalPath: "/articles/" + encodeURIComponent(data.canonicalSlug) } : {}), label: data.title, title, description: data.description, image: absoluteImage(data.image), ogTitle: title, ogDescription: data.description, index: true, type: kind };
 }
 export const isPrivatePage = (path: string) => /^\/(?:admin(?:\/|$)|payment(?:[-/]|$)|nlp\/(?:admin(?:\/|$)|chat(?:\/|$)|forgot-password(?:\/|$)|reset-password(?:\/|$)|unsubscribe(?:\/|$)|terms(?:\/|$)|accessibility(?:\/|$)))/.test(path);
 
