@@ -71,12 +71,6 @@ function HeroSection({ sc }: { sc: (key: string, fallback?: string) => string })
               <Phone size={17} aria-hidden="true" /><span dir="ltr">{sc("hero.phone")}</span>
             </a>
           </div>
-          <ul className="home-hero-facts" aria-label="ניסיון ופריסה">
-            {[1, 2].map(number => <li key={number}>
-              <strong dir="auto">{sc(`hero.stat${number}.num`)}</strong>
-              <span>{sc(`hero.stat${number}.label`)}</span>
-            </li>)}
-          </ul>
           <HomeAppActions />
         </div>
         <div className="home-hero-photo">
