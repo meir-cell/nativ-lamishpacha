@@ -5,10 +5,11 @@ import { useSEO } from "@/hooks/useSEO";
 import { usePublishedArticles } from "@/hooks/usePublishedArticles";
 import {
   Phone, Mail, MapPin, Heart, Scale, Users, CheckCircle2,
-  ArrowLeft, ChevronDown, Star, BookOpen, Calendar, Clock, Facebook, Search
+  ArrowLeft, Star, BookOpen, Calendar, Clock, Facebook, Search
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import HomeAppActions from "@/components/HomeAppActions";
+import "./HomeHero.css";
 import WhatsAppFloat from "@/components/WhatsAppFloat";
 import AnalyticsPreferences from "@/components/AnalyticsPreferences";
 import { stopAnalytics, trackAnalyticsEvent } from "@/lib/analytics";
@@ -53,67 +54,35 @@ function AnimatedSection({ children, className = "", delay = 0 }: { children: Re
 // ── HERO ──────────────────────────────────────────────────────────────────────
 function HeroSection({ sc }: { sc: (key: string, fallback?: string) => string }) {
   return (
-    <section id="hero" className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[#3D2314]">
-      {/* Background image */}
-      <img src={HERO_IMG} alt="" fetchPriority="high" decoding="async"
-        className="absolute inset-0 w-full h-full object-cover object-center" />
-      {/* Gradient overlay */}
-      <div className="absolute inset-0" style={{ background: "linear-gradient(to left, rgba(61,35,20,0.75) 0%, rgba(61,35,20,0.45) 50%, rgba(61,35,20,0.2) 100%)" }} />
-
-      <div className="relative z-10 container mx-auto px-4 py-32 flex flex-col items-end text-right">
-        <AnimatedSection delay={100}>
-          <div className="inline-block px-4 py-1.5 rounded-full text-sm font-medium mb-6" style={{ background: "rgba(196,149,106,0.25)", color: "#F5EFE6", border: "1px solid rgba(196,149,106,0.5)" }}>
-            {sc("hero.badge")}
-          </div>
-        </AnimatedSection>
-
-        <div>
-          <h1 className="text-4xl md:text-6xl font-black leading-tight mb-4 text-white" style={{ fontFamily: "'Noto Serif Hebrew', serif", textShadow: "0 2px 20px rgba(0,0,0,0.3)" }}>
-            {sc("hero.title.line1")}
-            <br />
-            <span style={{ color: "#C4956A" }}>{sc("hero.title.line2")}</span>
+    <section id="hero" className="home-hero" dir="rtl" aria-labelledby="home-hero-title">
+      <div className="home-hero-layout">
+        <div className="home-hero-content">
+          <p className="home-hero-intro">{sc("hero.badge")}</p>
+          <h1 id="home-hero-title" className="home-hero-title">
+            <span>{sc("hero.title.line1")}</span>
+            <span>{sc("hero.title.line2")}</span>
           </h1>
-        </div>
-
-        <AnimatedSection delay={300}>
-          <p className="text-lg md:text-xl text-white/90 max-w-xl mb-8 leading-relaxed" style={{ fontFamily: "'Assistant', sans-serif" }}>
-            {sc("hero.subtitle")}
-          </p>
-        </AnimatedSection>
-
-        <AnimatedSection delay={400}>
-          <div className="flex flex-wrap gap-3 justify-end">
-            <a href="#contact" className="btn-cta text-base">
-              {sc("hero.cta.primary")}
-              <ArrowLeft size={18} />
+          <p className="home-hero-description">{sc("hero.subtitle")}</p>
+          <div className="home-hero-contact">
+            <a href="#contact" className="home-hero-primary">
+              {sc("hero.cta.primary")}<ArrowLeft size={18} aria-hidden="true" />
             </a>
-            <a href={`tel:${sc("hero.phone").replace(/-/g, "")}`} className="btn-outline" style={{ color: "white", borderColor: "rgba(255,255,255,0.6)" }}>
-              <Phone size={16} />
-              {sc("hero.phone")}
+            <a href={`tel:${sc("hero.phone").replace(/[^+\d]/g, "")}`} className="home-hero-phone">
+              <Phone size={17} aria-hidden="true" /><span dir="ltr">{sc("hero.phone")}</span>
             </a>
           </div>
-        </AnimatedSection>
-
-        <HomeAppActions />
-
-        {/* Stats */}
-        <AnimatedSection delay={500} className="mt-16 flex gap-8 flex-wrap justify-end">
-          {[
-            { num: sc("hero.stat1.num"), label: sc("hero.stat1.label") },
-            { num: sc("hero.stat2.num"), label: sc("hero.stat2.label") },
-            { num: sc("hero.stat3.num"), label: sc("hero.stat3.label") },
-          ].map((s) => (
-            <div key={s.label} className="text-center flex flex-col items-center">
-              <div className="text-3xl font-black" style={{ color: "#C4956A", fontFamily: "'Noto Serif Hebrew', serif" }}>{s.num}</div>
-              <div className="text-sm text-white/80 mt-0.5" style={{ fontFamily: "'Assistant', sans-serif" }}>{s.label}</div>
-            </div>
-          ))}
-        </AnimatedSection>
-      </div>
-
-      {/* Scroll indicator */}
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 text-white/60 animate-bounce">
-        <ChevronDown size={28} />
+          <ul className="home-hero-facts" aria-label="ניסיון ופריסה">
+            {[1, 2].map(number => <li key={number}>
+              <strong dir="auto">{sc(`hero.stat${number}.num`)}</strong>
+              <span>{sc(`hero.stat${number}.label`)}</span>
+            </li>)}
+          </ul>
+          <HomeAppActions />
+        </div>
+        <div className="home-hero-photo">
+          <img src={HERO_IMG} alt="בני זוג בשיחה משותפת עם מטפלת" width={1920} height={1280}
+            fetchPriority="high" decoding="async" />
+        </div>
       </div>
     </section>
   );
