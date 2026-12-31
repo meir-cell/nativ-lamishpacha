@@ -23,3 +23,13 @@ export async function getPublishedArticles(slug?: string) {
     category: row.category ?? "", date: row.date ?? "", readTime: row.readTime ?? "", href: "",
   }));
 }
+
+// Lightweight, published-only listing for navigation and search metadata.
+export async function getPublishedArticleCatalog() {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Article catalog unavailable" });
+  return db.select({
+    slug: articles.slug, title: articles.title, excerpt: articles.excerpt,
+    updatedAt: articles.updatedAt, category: articles.category,
+  }).from(articles).where(eq(articles.published, 1)).orderBy(desc(articles.sortOrder), desc(articles.createdAt));
+}

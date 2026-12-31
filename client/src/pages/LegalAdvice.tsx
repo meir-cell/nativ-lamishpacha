@@ -1,3 +1,4 @@
+import { RecommendedReading } from "@/components/RecommendedReading";
 import { useSEO } from "@/hooks/useSEO";
 import { Scale, CheckCircle2, ArrowLeft, BookOpen, Shield, FileText, Gavel } from "lucide-react";
 import {
@@ -12,7 +13,7 @@ import { ListenButton } from "@/components/ListenButton";
 const LISTEN_TEXT = "ייעוץ משפטי — ייצוג מקצועי בבתי הדין הרבניים. ידע משפטי והלכתי מעמיק, ניסיון של 33 שנה וגישה אישית — כדי שתוכל להתמודד עם ההליכים בבית הדין הרבני בביטחון ובשקט נפשי. השירות כולל גירושין וגט, מזונות, משמורת והסדרי שהות, חלוקת רכוש, כתובה, והסכמים משפחתיים. פגישת הייעוץ הראשונה היא ללא עלות וללא התחייבות.";
 
 const HERO_IMG =
-  "/manus-storage/photo_1589829545856_f09bc787.jpg";
+  "/images/legal-guidance.jpg";
 
 const legalAreas = [
   {
@@ -373,6 +374,7 @@ export default function LegalAdvice() {
 
       <TestimonialsStrip items={testimonials} />
       <FAQ items={faqs} />
+      <RecommendedReading page="yiutz-mishpati" />
       <ContactCTA title="צריך ייעוץ משפטי?" />
     </ServicePage>
   );

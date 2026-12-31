@@ -20,9 +20,59 @@ export const serviceContent: Record<string, { heading: string; description: stri
     steps: ["פגישת ייעוץ ראשונית", "בחינת הסוגיות הרלוונטיות", "בניית דרך פעולה", "ליווי לאורך ההליך"],
   },
 };
+export const readingSlugs = {
+  "tipul-zugi": ["shalom-bayit-beshituf-peula", "yeutz-zugi-trom-gerushin", "cbt-yahadut-chassidut", "gishur-keli-tipuli"],
+  "gishur": ["shlavey-hagishur", "hasiyon-hagishur", "gishot-produktiviot", "gishur-min-hatorah", "girushin-bhaskhama"],
+  "yiutz-mishpati": ["halich-gerushin-brabanut", "girushin-bhaskhama", "mezonot-zmaniyim", "gviyat-ketuba-mugzemet"],
+  "faq": ["yeutz-zugi-trom-gerushin", "hasiyon-hagishur", "halich-gerushin-brabanut"],
+} as const;
+export type ReadingPage = keyof typeof readingSlugs;
+export function recommendedReading<T extends { slug: string }>(rows: readonly T[], page: ReadingPage): T[] {
+  return readingSlugs[page].flatMap(slug => {
+    const article = rows.find(a => a.slug === slug);
+    return article ? [article] : [];
+  });
+}
+
+const articleConnections: Readonly<Record<string, readonly string[]>> = {
+  "gishur-min-hatorah": ["gishur-min-hatorah-2", "gesher-hashalom", "shlavey-hagishur"],
+  "gishur-min-hatorah-2": ["gishur-min-hatorah", "gesher-hashalom", "shlavey-hagishur"],
+  "shlavey-hagishur": ["hasiyon-hagishur", "gishot-produktiviot", "avnei-derech-bagishur"],
+  "girushin-bhaskhama": ["halich-gerushin-brabanut", "hasiyon-hagishur", "yeutz-zugi-trom-gerushin"],
+  "shalom-bayit-beshituf-peula": ["yeutz-zugi-trom-gerushin", "cbt-yahadut-chassidut"],
+  "tipul-moderni-chochmat-yahadut": ["cbt-yahadut-chassidut", "psych-yehudit-mekorot"],
+  "psych-yehudit-mekorot": ["cbt-yahadut-chassidut", "gishoot-psych-yehudit"],
+};
+const chapterNumber = (slug: string) => Number(slug.match(/^perek-(\d+)-tanya$/)?.[1] ?? NaN);
+
 export function relatedArticles<T extends { slug: string; category?: string | null }>(rows: readonly T[], article: { slug: string; category?: string | null }, limit = 3): T[] {
-  if (!article.category?.trim()) return [];
-  return rows.filter(a => a.slug !== article.slug && a.category === article.category).slice(0, limit);
+  const candidates = rows.filter(a => a.slug !== article.slug);
+  const chapter = chapterNumber(article.slug);
+  if (Number.isFinite(chapter)) {
+    return candidates.filter(a => Number.isFinite(chapterNumber(a.slug)))
+      .sort((a, b) => Math.abs(chapterNumber(a.slug) - chapter) - Math.abs(chapterNumber(b.slug) - chapter) || chapterNumber(a.slug) - chapterNumber(b.slug))
+      .slice(0, limit);
+  }
+  const chosen = (Object.hasOwn(articleConnections, article.slug) ? articleConnections[article.slug] : []).flatMap(slug => {
+    const candidate = candidates.find(a => a.slug === slug);
+    return candidate ? [candidate] : [];
+  });
+  const remaining = article.category?.trim()
+    ? candidates.filter(a => a.category === article.category && !chosen.some(c => c.slug === a.slug))
+    : [];
+  return [...chosen, ...remaining].slice(0, limit);
+}
+
+export function articleFurtherReading(article: { slug: string; category?: string | null }): { path: string; label: string }[] {
+  if (Number.isFinite(chapterNumber(article.slug))) return [{ path: "/books/bati-legani", label: "מאמר באתי לגני — לימוד חסידות" }, { path: "/books", label: "ספרים ומחקרים נוספים" }];
+  switch (article.category?.trim()) {
+    case "גישור ויישוב סכסוכים": return [{ path: "/gishur", label: "מידע על שירות הגישור הטיפולי" }, { path: "/faq", label: "שאלות נפוצות על גישור" }];
+    case "טיפול זוגי בנישואין": return [{ path: "/tipul-zugi", label: "מידע על טיפול זוגי" }, { path: "/faq", label: "שאלות נפוצות על טיפול זוגי" }];
+    case "משפטיים":
+    case "הלכתיים - בין בני זוג": return [{ path: "/yiutz-mishpati", label: "ייעוץ בענייני בתי הדין הרבניים" }, { path: "/faq", label: "שאלות נפוצות על השירות" }];
+    case "פסיכולוגיה יהודית": return [{ path: "/books", label: "ספרים ומחקרים בפסיכולוגיה יהודית" }];
+    default: return [];
+  }
 }
 
 export const faqSections = [

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { trpc } from "@/lib/trpc";
-import { SEO_ORIGIN, pageSeo, structuredData, type SeoMeta } from "@shared/seo";
+import { canonicalUrl, pageSeo, structuredData, type SeoMeta } from "@shared/seo";
 
 export function applySeo(meta: SeoMeta) {
   const setMeta = (name: string, content: string, property = false) => {
@@ -21,7 +21,7 @@ export function applySeo(meta: SeoMeta) {
     return;
   }
   if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
-  canonical.href = SEO_ORIGIN + meta.path;
+  canonical.href = canonicalUrl(meta);
   for (const [key, value] of Object.entries({ title: meta.ogTitle, description: meta.ogDescription, image: meta.image, url: canonical.href, type: meta.type, locale: "he_IL", site_name: "נתיב למשפחה" })) setMeta("og:" + key, value, true);
   for (const [key, value] of Object.entries({ card: "summary_large_image", title: meta.ogTitle, description: meta.ogDescription, image: meta.image })) setMeta("twitter:" + key, value);
   if (!schema) { schema = document.createElement("script"); schema.type = "application/ld+json"; document.head.appendChild(schema); }

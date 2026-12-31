@@ -1,3 +1,4 @@
+import { RecommendedReading } from "@/components/RecommendedReading";
 import { Heart, CheckCircle2, ArrowLeft, Users, MessageCircle, Lightbulb, Shield } from "lucide-react";
 import {
   ServicePage,
@@ -12,7 +13,7 @@ import { useSEO } from "@/hooks/useSEO";
 const LISTEN_TEXT = "טיפול זוגי — מרחב בטוח לשיקום הקשר. כל זוג עובר משברים. השאלה אינה אם תהיו בקושי, אלא כיצד תצאו ממנו — יחד. הטיפול הזוגי מעניק לכם את הכלים, השפה והמרחב לעשות זאת. טיפול זוגי הוא תהליך מובנה ומקצועי שמסייע לשני בני הזוג להבין את הדינמיקה הפנימית של הקשר שלהם — את הדפוסים החוזרים, את הצרכים הלא-מדוברים ואת הכאבים הנסתרים. בניגוד לשיחה עם חברים או בני משפחה, הטיפול מתנהל בסביבה נייטרלית ומקצועית, שבה שני הצדדים מרגישים נשמעים ומוגנים. המטפל אינו שופט ואינו לוקח צד — הוא מנחה את הזוג לגלות יחד את הדרך קדימה.";
 
 const HERO_IMG =
-  "/manus-storage/photo_1516589178581_6397da3b.jpg";
+  "/images/family-consultation.webp";
 
 const steps = [
   {
@@ -329,6 +330,7 @@ export default function CoupleTherapy() {
 
       <TestimonialsStrip items={testimonials} />
       <FAQ items={faqs} />
+      <RecommendedReading page="tipul-zugi" />
       <ContactCTA title="מוכנים לצעד הראשון?" />
     </ServicePage>
   );
